@@ -1,0 +1,119 @@
+import { prisma } from '../lib/prisma';
+import { PrismaClient, OvertimeRateType } from '@prisma/client';
+import { AppError } from '../middlewares/error.middleware';
+
+
+
+export class OvertimeService {
+  public static async getOvertimes(companyId: string, query?: any) {
+    const records = await prisma.overtimeRecord.findMany({
+      where: { employee: { companyId } },
+      include: {
+        employee: { select: { firstName: true, lastName: true, empCode: true, department: true } },
+        approvedBy: { select: { email: true } },
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    return records;
+  }
+
+  public static async logOvertime(companyId: string, data: any) {
+    const { employeeId, date, hours, rateType, reason } = data;
+
+    if (Number(hours) > 12) {
+      throw new AppError('Overtime hours cannot exceed 12 hours per day', 400);
+    }
+
+    // Validation removed for unlimited hours
+    const employee = await prisma.employee.findFirst({
+      where: { id: employeeId, companyId }
+    });
+
+    if (!employee) {
+      throw new AppError('Employee not found', 404);
+    }
+
+    // Calculations
+    const basicSalary = Number(employee.basicSalary);
+    if (basicSalary <= 0) {
+      throw new AppError('Employee does not have a basic salary configured', 400);
+    }
+
+    const hourlyRate = (basicSalary / 30) / 8;
+    const multiplier = rateType === 'DAY_REGULAR' ? 1.25 : 1.50;
+    const totalAmount = hourlyRate * multiplier * Number(hours);
+
+    const record = await prisma.overtimeRecord.create({
+      data: {
+        employeeId,
+        date: new Date(date),
+        hours: Number(hours),
+        rateType: rateType as OvertimeRateType,
+        multiplier,
+        hourlyRate,
+        totalAmount,
+        reason,
+        status: 'PENDING'
+      }
+    });
+
+    return record;
+  }
+
+  public static async updateOvertime(companyId: string, id: string, data: any) {
+    const { hours, rateType, reason } = data;
+
+    if (hours && Number(hours) > 12) {
+      throw new AppError('Overtime hours cannot exceed 12 hours per day', 400);
+    }
+
+    const record = await prisma.overtimeRecord.findUnique({
+      where: { id },
+      include: { employee: true }
+    });
+
+    if (!record || record.employee.companyId !== companyId) {
+      throw new AppError('Overtime record not found', 404);
+    }
+
+    let updateData: any = { ...data };
+
+    if (hours || rateType) {
+      const basicSalary = Number(record.employee.basicSalary);
+      const hourlyRate = (basicSalary / 30) / 8;
+      const newRateType = rateType || record.rateType;
+      const multiplier = newRateType === 'DAY_REGULAR' ? 1.25 : 1.50;
+      const newHours = hours ? Number(hours) : Number(record.hours);
+      
+      updateData.hourlyRate = hourlyRate;
+      updateData.multiplier = multiplier;
+      updateData.totalAmount = hourlyRate * multiplier * newHours;
+      if (hours) updateData.hours = newHours;
+      if (rateType) updateData.rateType = newRateType as OvertimeRateType;
+    }
+
+    const updatedRecord = await prisma.overtimeRecord.update({
+      where: { id },
+      data: updateData
+    });
+
+    return updatedRecord;
+  }
+
+  public static async deleteOvertime(companyId: string, id: string) {
+    const record = await prisma.overtimeRecord.findUnique({
+      where: { id },
+      include: { employee: true }
+    });
+
+    if (!record || record.employee.companyId !== companyId) {
+      throw new AppError('Overtime record not found', 404);
+    }
+
+    await prisma.overtimeRecord.delete({
+      where: { id }
+    });
+
+    return { message: 'Overtime record deleted successfully' };
+  }
+}

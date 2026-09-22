@@ -1,0 +1,227 @@
+import { Routes, Route, Navigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import React, { Suspense } from 'react';
+import MainLayout from '@/components/layout/MainLayout';
+
+const EmployeeList = React.lazy(() => import('@/pages/Employees/EmployeeList'));
+const MonthlyPayroll = React.lazy(() => import('@/pages/Payroll/MonthlyPayroll'));
+const AttendanceDashboard = React.lazy(() => import('@/pages/Attendance/AttendanceDashboard'));
+const TimesheetList = React.lazy(() => import('@/pages/Attendance/TimesheetList'));
+const DutyScheduler = React.lazy(() => import('@/pages/Attendance/DutyScheduler'));
+const OvertimeManagement = React.lazy(() => import('@/pages/Attendance/OvertimeManagement'));
+const LeaveApprovals = React.lazy(() => import('@/pages/Leaves/LeaveApprovals'));
+const GratuityCalculator = React.lazy(() => import('@/pages/Settlements/GratuityCalculator'));
+const ExpiryTracker = React.lazy(() => import('@/pages/Compliance/ExpiryTracker'));
+const Dashboard = React.lazy(() => import('@/pages/Dashboard/Dashboard'));
+const EmployeeDetail = React.lazy(() => import('@/pages/Employees/EmployeeDetail'));
+const LetterGenerator = React.lazy(() => import('@/pages/Letters/LetterGenerator'));
+const CompanySettings = React.lazy(() => import('@/pages/Settings/CompanySettings'));
+const CompanyDocuments = React.lazy(() => import('@/pages/Settings/CompanyDocuments'));
+const DeviceSettings = React.lazy(() => import('@/pages/Settings/DeviceSettings'));
+const EmailSettings = React.lazy(() => import('@/pages/Settings/EmailSettings'));
+const SettingsLayout = React.lazy(() => import('@/pages/Settings/SettingsLayout'));
+const RolesSettings = React.lazy(() => import('@/pages/Settings/RolesSettings')); 
+const UsersSettings = React.lazy(() => import('@/pages/Settings/UsersSettings'));
+const ApprovalsDashboard = React.lazy(() => import('@/pages/Approvals/ApprovalsDashboard'));
+const LoanManagement = React.lazy(() => import('@/pages/Loans/LoanManagement'));
+const ExpenseClaims = React.lazy(() => import('@/pages/Expenses/ExpenseClaims'));
+const CandidatePipeline = React.lazy(() => import('@/pages/Recruitment/CandidatePipeline'));
+const OnboardingChecklist = React.lazy(() => import('@/pages/Recruitment/OnboardingChecklist'));
+
+const EmployeeDashboard = React.lazy(() => import('@/pages/ESS/EmployeeDashboard'));
+const MyPayslips = React.lazy(() => import('@/pages/ESS/MyPayslips'));
+const MyLeaves = React.lazy(() => import('@/pages/ESS/MyLeaves'));
+
+const DisciplinaryTracker = React.lazy(() => import('@/pages/Performance/DisciplinaryTracker'));
+const AppraisalList = React.lazy(() => import('@/pages/Performance/AppraisalList'));
+
+const OffboardingHub = React.lazy(() => import('@/pages/Offboarding/OffboardingHub'));
+const FlightTickets = React.lazy(() => import('@/pages/Offboarding/FlightTickets'));
+
+const Login = React.lazy(() => import('@/pages/Auth/Login'));
+
+const ProtectedRoute = ({ children, requiredModule, requiredAction }: { children: JSX.Element, requiredModule?: string, requiredAction?: string }) => {
+  const { user, isLoading, hasPermission } = useAuth();
+  
+  if (isLoading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+
+  if (requiredModule && !hasPermission(requiredModule, requiredAction)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  return children;
+};
+
+const IndexRoute = () => {
+  const { user } = useAuth();
+  if (user?.role?.toUpperCase() === 'EMPLOYEE') {
+    return <Navigate to="/ess/dashboard" replace />;
+  }
+  return <Dashboard />;
+};
+
+const PublicApplicationPage = React.lazy(() => import('@/pages/Recruitment/PublicApplicationPage'));
+
+export const AppRoutes = () => {
+  return (
+    <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+      <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/apply/:companyId" element={<PublicApplicationPage />} />
+      
+      <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
+        <Route index element={<IndexRoute />} />
+        
+        <Route path="employees" element={
+          <ProtectedRoute requiredModule="employees">
+            <EmployeeList />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="employees/:id" element={
+          <ProtectedRoute requiredModule="employees">
+            <EmployeeDetail />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="payroll" element={
+          <ProtectedRoute requiredModule="payroll">
+            <MonthlyPayroll />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="attendance" element={<AttendanceDashboard />} />
+        
+        <Route path="leaves" element={
+          <ProtectedRoute requiredModule="leaves">
+            <LeaveApprovals />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="settlements" element={
+          <ProtectedRoute requiredModule="settlements">
+            <GratuityCalculator />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="recruitment" element={
+          <ProtectedRoute requiredModule="recruitment">
+            <CandidatePipeline />
+          </ProtectedRoute>
+        } />
+        <Route path="recruitment/onboarding/:candidateId" element={
+          <ProtectedRoute requiredModule="recruitment">
+            <OnboardingChecklist />
+          </ProtectedRoute>
+        } />
+
+        <Route path="loans" element={
+          <ProtectedRoute requiredModule="loans">
+            <LoanManagement />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="expenses" element={
+          <ProtectedRoute requiredModule="expenses">
+            <ExpenseClaims />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="letters" element={<LetterGenerator />} />
+        
+        <Route path="attendance/timesheets" element={
+          <ProtectedRoute requiredModule="attendance">
+            <TimesheetList />
+          </ProtectedRoute>
+        } />
+        <Route path="attendance/scheduler" element={
+          <ProtectedRoute requiredModule="attendance">
+            <DutyScheduler />
+          </ProtectedRoute>
+        } />
+        <Route path="attendance/overtime" element={
+          <ProtectedRoute requiredModule="overtime">
+            <OvertimeManagement />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="compliance/expiry" element={
+          <ProtectedRoute requiredModule="compliance">
+            <ExpiryTracker />
+          </ProtectedRoute>
+        } />
+
+        <Route path="ess/dashboard" element={
+          <ProtectedRoute>
+            <EmployeeDashboard />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="ess/payslips" element={
+          <ProtectedRoute>
+            <MyPayslips />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="ess/leaves" element={
+          <ProtectedRoute>
+            <MyLeaves />
+          </ProtectedRoute>
+        } />
+
+        <Route path="performance/disciplinary" element={
+          <ProtectedRoute requiredModule="performance">
+            <DisciplinaryTracker />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="performance/appraisals" element={
+          <ProtectedRoute requiredModule="performance">
+            <AppraisalList />
+          </ProtectedRoute>
+        } />
+
+        <Route path="offboarding/hub" element={
+          <ProtectedRoute requiredModule="offboarding">
+            <OffboardingHub />
+          </ProtectedRoute>
+        } />
+
+        <Route path="offboarding/tickets" element={
+          <ProtectedRoute requiredModule="offboarding">
+            <FlightTickets />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="documents" element={
+          <ProtectedRoute requiredModule="documents">
+            <CompanyDocuments />
+          </ProtectedRoute>
+        } />
+        
+        <Route path="settings" element={
+          <ProtectedRoute requiredModule="settings">
+            <SettingsLayout />
+          </ProtectedRoute>
+        }>
+          <Route index element={<CompanySettings />} />
+          <Route path="roles" element={<RolesSettings />} />
+          <Route path="users" element={<UsersSettings />} />
+          <Route path="email" element={<EmailSettings />} />
+          <Route path="devices" element={<DeviceSettings />} />
+        </Route>
+        
+        <Route path="approvals" element={
+          <ProtectedRoute requiredModule="approvals">
+            <ApprovalsDashboard />
+          </ProtectedRoute>
+        } />
+      </Route>
+
+      <Route path="/unauthorized" element={<div className="p-8 text-red-600">Unauthorized Access</div>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+    </Suspense>
+  );
+};

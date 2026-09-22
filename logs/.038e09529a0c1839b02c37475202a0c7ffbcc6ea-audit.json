@@ -1,0 +1,20 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "C:\\Users\\Nihal\\Documents\\Webbea\\Website\\Erp Model\\HRMS\\logs\\.038e09529a0c1839b02c37475202a0c7ffbcc6ea-audit.json",
+    "files": [
+        {
+            "date": 1788888754330,
+            "name": "C:\\Users\\Nihal\\Documents\\Webbea\\Website\\Erp Model\\HRMS\\logs\\application-2026-09-08.log",
+            "hash": "0814c0f4b031e95978857f6ac3c85d53cb73f22bd6330216afad718a377e70d2"
+        },
+        {
+            "date": 1790074123721,
+            "name": "C:\\Users\\Nihal\\Documents\\Webbea\\Website\\Erp Model\\HRMS\\logs\\application-2026-09-22.log",
+            "hash": "5e5f04aa45107cb789d5b3cbc61445fbf34c7a952c31176aa1e207045efbdf3e"
+        }
+    ],
+    "hashType": "sha256"
+}
