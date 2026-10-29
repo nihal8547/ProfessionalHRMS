@@ -3,21 +3,30 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
   User, Briefcase, Calendar, ShieldCheck, CreditCard, Banknote, FileText, 
-  Clock, CalendarDays, Upload, FileSignature, Edit, Calculator, CheckCircle2, AlertCircle, Eye, Download
+  Clock, CalendarDays, Upload, FileSignature, Edit, Edit2, Calculator, CheckCircle2, AlertCircle, Eye, Download, Printer, X
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import api from '@/lib/api';
 import { Badge } from '@/components/ui';
 import AddEditEmployeeModal from './AddEditEmployeeModal';
+import PayslipModal from '@/components/payroll/PayslipModal';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DOCUMENTS' | 'ATTENDANCE' | 'LEAVES' | 'PAYSLIPS'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DOCUMENTS' | 'ATTENDANCE' | 'LEAVES' | 'PAYSLIPS' | 'PERFORMANCE' | 'LOANS'>('OVERVIEW');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedSlipForPayslip, setSelectedSlipForPayslip] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // States for changing Employee ID
+  const [isEmpIdModalOpen, setIsEmpIdModalOpen] = useState(false);
+  const [newEmpCode, setNewEmpCode] = useState('');
+  const [isUpdatingEmpCode, setIsUpdatingEmpCode] = useState(false);
+  const [empCodeError, setEmpCodeError] = useState('');
+  const [empCodeSuccess, setEmpCodeSuccess] = useState(false);
+
   const handleDownload = (doc: any) => {
-    if (!doc.documentUrl) {
+    if (!doc.documentUrl || doc.documentUrl === 'pending') {
       alert('Document file is not available.');
       return;
     }
@@ -36,7 +45,30 @@ export default function EmployeeDetail() {
     }
   };
 
-  const { data: employee, isLoading } = useQuery({
+  const handleUpdateEmpCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newEmpCode || !newEmpCode.trim()) {
+      setEmpCodeError('Employee ID cannot be empty');
+      return;
+    }
+    try {
+      setIsUpdatingEmpCode(true);
+      setEmpCodeError('');
+      await api.put(`/employees/${id}`, { empCode: newEmpCode.trim() });
+      setEmpCodeSuccess(true);
+      setTimeout(() => {
+        setIsEmpIdModalOpen(false);
+        setEmpCodeSuccess(false);
+        refetch();
+      }, 600);
+    } catch (err: any) {
+      setEmpCodeError(err.response?.data?.message || err.message || 'Failed to update Employee ID');
+    } finally {
+      setIsUpdatingEmpCode(false);
+    }
+  };
+
+  const { data: employee, isLoading, refetch } = useQuery({
     queryKey: ['employee', id],
     queryFn: async () => {
       const res = await api.get(`/employees/${id}`);
@@ -57,14 +89,47 @@ export default function EmployeeDetail() {
         phone: data.phone || 'N/A',
         designation: data.designation || data.department, // Fallback if missing
         
-        documents: data.documents?.map((d: any) => ({
-          id: d.id,
-          name: d.docType,
-          type: d.documentUrl ? d.documentUrl.split('.').pop().toUpperCase() : 'DOC',
-          documentUrl: d.documentUrl,
-          expiry: d.expiryDate,
-          uploadedAt: d.createdAt
-        })) || [],
+        documents: data.documents?.map((d: any) => {
+          const hasFile = Boolean(d.documentUrl && d.documentUrl !== 'pending');
+          let fileType = 'DOC';
+          if (hasFile) {
+            if (d.documentUrl.startsWith('data:image/')) {
+              fileType = 'IMAGE';
+            } else if (d.documentUrl.startsWith('data:application/pdf')) {
+              fileType = 'PDF';
+            } else {
+              try {
+                const clean = d.documentUrl.split('?')[0].split('#')[0];
+                const parts = clean.split('.');
+                const ext = parts.length > 1 ? parts.pop()?.toUpperCase() : '';
+                if (ext && ext.length >= 2 && ext.length <= 4 && !ext.includes('/')) {
+                  fileType = ext;
+                }
+              } catch {
+                fileType = 'DOC';
+              }
+            }
+          }
+
+          const docLabel = d.title || (
+            d.docType === 'QID' ? 'Qatar ID (QID)' :
+            d.docType === 'PASSPORT' ? 'Passport' :
+            d.docType === 'HEALTH_CARD' ? 'Health Card' :
+            d.docType === 'DRIVING_LICENSE' ? 'Driving License' :
+            d.docType === 'VISA' ? 'Visa Copy' :
+            typeof d.docType === 'string' ? d.docType.replace('_', ' ') : 'Document'
+          );
+
+          return {
+            id: d.id,
+            name: docLabel,
+            type: fileType,
+            hasFile,
+            documentUrl: d.documentUrl,
+            expiry: d.expiryDate,
+            uploadedAt: d.createdAt
+          };
+        }) || [],
         
         payslips: [], // Can be fetched separately if needed
         liveStatus: data.liveStatus || {
@@ -99,10 +164,10 @@ export default function EmployeeDetail() {
       {/* Top Header & Quick Profile Banner */}
       <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="h-24 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent"></div>
-        <div className="px-6 pb-6 relative">
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-end -mt-12 mb-4">
-            <div className="flex items-end space-x-5">
-              <div className="relative">
+        <div className="px-4 sm:px-6 pb-5 sm:pb-6 relative">
+          <div className="flex flex-col sm:flex-row justify-between items-center sm:items-end -mt-12 mb-4 gap-4">
+            <div className="flex flex-col sm:flex-row items-center sm:items-end gap-3 sm:space-x-5 text-center sm:text-left">
+              <div className="relative shrink-0">
                 <div className="h-24 w-24 rounded-2xl bg-muted border-4 border-card shadow-sm overflow-hidden flex items-center justify-center">
                   {employee.profileImageUrl ? (
                     <img src={employee.profileImageUrl} alt="Profile" className="h-full w-full object-cover" />
@@ -113,36 +178,53 @@ export default function EmployeeDetail() {
                 <div className={`absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-2 border-card ${employee.liveStatus.tone === 'emerald' ? 'bg-emerald-500' : 'bg-slate-400'}`}></div>
               </div>
               <div className="pb-1">
-                <h1 className="text-2xl font-bold text-foreground">
+                <h1 className="text-xl sm:text-2xl font-bold text-foreground">
                   {employee.firstName} {employee.lastName}
                 </h1>
-                <div className="flex items-center text-muted-foreground mt-1 space-x-3 text-sm">
-                  <span className="flex items-center"><Briefcase className="h-4 w-4 mr-1.5" /> {employee.designation}</span>
-                  <span className="flex items-center"><Badge className="font-normal text-xs bg-muted text-muted-foreground hover:bg-muted/80">{employee.department}</Badge></span>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start text-muted-foreground mt-1 gap-2 text-xs sm:text-sm">
+                  <span className="flex items-center"><Briefcase className="h-3.5 w-3.5 mr-1 text-primary" /> {employee.designation}</span>
+                  <Badge className="font-normal text-xs bg-muted text-muted-foreground hover:bg-muted/80">{employee.department}</Badge>
+                  {employee.employeeCategory && <Badge className="font-normal text-xs bg-primary/10 text-primary border-primary/20">{employee.employeeCategory}</Badge>}
                 </div>
               </div>
             </div>
             
-            <div className="flex items-center space-x-3 mt-4 md:mt-0">
+            <div className="flex items-center space-x-2 w-full sm:w-auto justify-center sm:justify-end">
               <button 
                 onClick={() => setIsEditModalOpen(true)}
-                className="px-4 py-2 bg-muted hover:bg-muted/80 text-foreground text-sm font-medium rounded-lg transition-colors border border-border flex items-center shadow-sm"
+                className="w-full sm:w-auto px-4 py-2 bg-muted hover:bg-muted/80 text-foreground text-xs sm:text-sm font-medium rounded-lg transition-colors border border-border flex items-center justify-center shadow-sm"
               >
                 <Edit className="h-4 w-4 mr-2" /> Edit Profile
               </button>
             </div>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-4 border-t border-border mt-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 pt-4 border-t border-border mt-4 sm:mt-6">
             <div>
               <p className="text-xs text-muted-foreground mb-1">Employee ID</p>
-              <p className="font-semibold text-sm font-mono">{employee.empCode}</p>
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-sm font-mono bg-muted/60 px-2 py-0.5 rounded border border-border/60">
+                  {employee.empCode}
+                </span>
+                <button 
+                  onClick={() => {
+                    setNewEmpCode(employee.empCode);
+                    setEmpCodeError('');
+                    setEmpCodeSuccess(false);
+                    setIsEmpIdModalOpen(true);
+                  }}
+                  className="p-1 rounded-md text-primary hover:text-primary/80 hover:bg-primary/10 transition-colors"
+                  title="Change Employee ID"
+                >
+                  <Edit2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
             <div>
               <p className="text-xs text-muted-foreground mb-1 flex items-center">
                 Qatar ID <ShieldCheck className="h-3 w-3 ml-1 text-green-500" />
               </p>
-              <p className="font-semibold text-sm flex items-center">
+              <p className="font-semibold text-sm flex items-center flex-wrap">
                 {employee.qid}
                 {employee.liveStatus.isQidExpired || employee.liveStatus.isQidExpiring ? (
                   <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${qidSeverity}`}>
@@ -165,13 +247,15 @@ export default function EmployeeDetail() {
 
       {/* Tabs Navigation */}
       <div className="border-b border-border">
-        <nav className="-mb-px flex space-x-6 overflow-x-auto">
+        <nav className="-mb-px flex space-x-1 sm:space-x-6 overflow-x-auto scrollbar-none pb-1">
           {[
             { id: 'OVERVIEW', name: 'Overview & Salary', icon: Banknote },
             { id: 'DOCUMENTS', name: 'Document Vault', icon: FileText },
             { id: 'ATTENDANCE', name: 'Attendance & OT', icon: Clock },
             { id: 'LEAVES', name: 'Leave Balance', icon: CalendarDays },
             { id: 'PAYSLIPS', name: 'Payslips & Settlement', icon: FileSignature },
+            { id: 'PERFORMANCE', name: 'Performance & Assets', icon: FileText },
+            { id: 'LOANS', name: 'Loans & Expenses', icon: Calculator },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -273,56 +357,102 @@ export default function EmployeeDetail() {
               </button>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {employee.documents.map((doc: any) => (
-                <div key={doc.id} className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between hover:shadow-md transition-shadow">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="bg-primary/10 p-2.5 rounded-lg text-primary">
-                      <FileText className="h-6 w-6" />
-                    </div>
-                    <span className="text-xs font-semibold px-2 py-1 bg-muted rounded-md">{doc.type}</span>
-                  </div>
-                  <div>
-                    <h4 className="font-medium text-foreground mb-1">{doc.name}</h4>
-                    {doc.expiry && (
-                      <p className="text-xs text-muted-foreground mb-3 flex items-center">
-                        <AlertCircle className="h-3 w-3 mr-1" /> Exp: {format(new Date(doc.expiry), 'dd MMM yyyy')}
-                      </p>
-                    )}
-                  </div>
-                  <div className="pt-3 border-t border-border flex justify-between items-center">
-                    <span className="text-xs text-muted-foreground">Added {format(new Date(doc.uploadedAt), 'MMM yyyy')}</span>
-                    <div className="flex space-x-3">
-                      {doc.documentUrl && (
-                        <button 
-                          onClick={() => window.open(doc.documentUrl, '_blank')}
-                          className="text-xs text-primary font-medium hover:underline flex items-center"
-                        >
-                          <Eye className="h-3 w-3 mr-1" /> Preview
-                        </button>
+            {employee.documents && employee.documents.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {employee.documents.map((doc: any) => (
+                  <div key={doc.id} className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between hover:shadow-md transition-shadow">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="bg-primary/10 p-2.5 rounded-lg text-primary">
+                        <FileText className="h-6 w-6" />
+                      </div>
+                      {doc.hasFile ? (
+                        <span className="text-xs font-semibold px-2.5 py-1 bg-muted rounded-md text-foreground">
+                          {doc.type}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-medium px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md border border-amber-500/20">
+                          Pending
+                        </span>
                       )}
-                      <button 
-                        onClick={() => handleDownload(doc)}
-                        className="text-xs text-primary font-medium hover:underline flex items-center"
-                      >
-                        <Download className="h-3 w-3 mr-1" /> Download
-                      </button>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-foreground mb-1">{doc.name}</h4>
+                      {doc.expiry && (
+                        <p className="text-xs text-muted-foreground mb-3 flex items-center">
+                          <AlertCircle className="h-3.5 w-3.5 mr-1 text-muted-foreground/70" /> Exp: {format(new Date(doc.expiry), 'dd MMM yyyy')}
+                        </p>
+                      )}
+                    </div>
+                    <div className="pt-3 border-t border-border flex justify-between items-center text-xs">
+                      <span className="text-muted-foreground">Added {format(new Date(doc.uploadedAt), 'MMM yyyy')}</span>
+                      <div className="flex items-center space-x-3">
+                        {doc.hasFile ? (
+                          <>
+                            <button 
+                              onClick={() => window.open(doc.documentUrl, '_blank')}
+                              className="text-xs text-primary font-medium hover:underline flex items-center"
+                            >
+                              <Eye className="h-3 w-3 mr-1" /> Preview
+                            </button>
+                            <button 
+                              onClick={() => handleDownload(doc)}
+                              className="text-xs text-primary font-medium hover:underline flex items-center"
+                            >
+                              <Download className="h-3 w-3 mr-1" /> Download
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-muted-foreground italic">No file attached</span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-card border border-dashed border-border rounded-xl p-10 text-center">
+                <FileText className="h-10 w-10 text-muted-foreground/40 mx-auto mb-2" />
+                <p className="text-sm font-medium text-foreground">No documents uploaded yet</p>
+                <p className="text-xs text-muted-foreground mt-1">Official employee records and ID scans will appear here.</p>
+              </div>
+            )}
           </div>
         )}
 
         {/* TAB 3: ATTENDANCE */}
         {activeTab === 'ATTENDANCE' && (
-          <div className="bg-card rounded-xl border border-border shadow-sm p-6 flex flex-col items-center justify-center min-h-[300px]">
-            <Clock className="h-12 w-12 text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium text-foreground mb-1">Attendance Logs</h3>
-            <p className="text-muted-foreground text-sm max-w-sm text-center">
-              Detailed daily attendance and overtime logs will appear here based on biometric sync.
-            </p>
+          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-border flex justify-between items-center">
+              <h3 className="font-semibold text-sm sm:text-base">Recent Attendance & OT</h3>
+              <Link to="/attendance" className="text-xs sm:text-sm text-primary hover:underline font-medium">View All</Link>
+            </div>
+            <div className="overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <table className="w-full text-xs sm:text-sm min-w-[500px]">
+                <thead className="bg-muted/30 text-muted-foreground">
+                  <tr>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Date</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Check In</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Check Out</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">OT Hours</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {employee.attendances?.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-muted-foreground">No recent attendance records found.</td>
+                    </tr>
+                  )}
+                  {employee.attendances?.slice(0, 10).map((record: any) => (
+                    <tr key={record.id} className="hover:bg-muted/20">
+                      <td className="py-3 px-4 sm:px-5">{format(new Date(record.date), 'dd MMM yyyy')}</td>
+                      <td className="py-3 px-4 sm:px-5 font-mono">{record.checkIn ? format(new Date(record.checkIn), 'HH:mm') : '-'}</td>
+                      <td className="py-3 px-4 sm:px-5 font-mono">{record.checkOut ? format(new Date(record.checkOut), 'HH:mm') : '-'}</td>
+                      <td className="py-3 px-4 sm:px-5 font-semibold text-amber-600 font-mono">{record.overtimeHours > 0 ? `+${record.overtimeHours}h` : '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -363,36 +493,106 @@ export default function EmployeeDetail() {
             </div>
             
             <div className="lg:col-span-2 bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-border">
-                <h3 className="font-semibold">Leave History</h3>
+              <div className="p-4 sm:p-5 border-b border-border flex justify-between items-center">
+                <h3 className="font-semibold text-sm sm:text-base">Leave History</h3>
+                <Link to="/leaves" className="text-xs sm:text-sm text-primary hover:underline font-medium">Manage Leaves</Link>
               </div>
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+                <table className="w-full text-xs sm:text-sm min-w-[500px]">
+                  <thead className="bg-muted/30 text-muted-foreground">
+                    <tr>
+                      <th className="text-left py-3 px-4 sm:px-5 font-semibold">Type</th>
+                      <th className="text-left py-3 px-4 sm:px-5 font-semibold">Duration</th>
+                      <th className="text-left py-3 px-4 sm:px-5 font-semibold">Days</th>
+                      <th className="text-left py-3 px-4 sm:px-5 font-semibold">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {employee.leaveRequests?.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-muted-foreground">No leave history found.</td>
+                      </tr>
+                    )}
+                    {employee.leaveRequests?.map((leave: any) => (
+                      <tr key={leave.id} className="hover:bg-muted/20">
+                        <td className="py-3 px-4 sm:px-5 font-medium">{leave.leaveType.replace('_', ' ')}</td>
+                        <td className="py-3 px-4 sm:px-5">{format(new Date(leave.startDate), 'dd MMM yyyy')} - {format(new Date(leave.endDate), 'dd MMM yyyy')}</td>
+                        <td className="py-3 px-4 sm:px-5 font-semibold">{leave.daysRequested}</td>
+                        <td className="py-3 px-4 sm:px-5">
+                          <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            leave.status === 'APPROVED' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' :
+                            leave.status === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 border border-rose-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                          }`}>
+                            {leave.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: PAYSLIPS */}
+        {activeTab === 'PAYSLIPS' && (
+          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-border">
+              <h3 className="font-semibold text-sm sm:text-base">Historical Payslips</h3>
+            </div>
+            <div className="overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <table className="w-full text-xs sm:text-sm min-w-[550px]">
                 <thead className="bg-muted/30 text-muted-foreground">
                   <tr>
-                    <th className="text-left py-3 px-5 font-medium">Type</th>
-                    <th className="text-left py-3 px-5 font-medium">Duration</th>
-                    <th className="text-left py-3 px-5 font-medium">Days</th>
-                    <th className="text-left py-3 px-5 font-medium">Status</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Payroll Month</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Gross Total (QAR)</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Net Paid (QAR)</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Status</th>
+                    <th className="text-right py-3 px-4 sm:px-5 font-semibold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {employee.leaveRequests?.length === 0 && (
+                  {employee.payrolls?.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="py-4 text-center text-muted-foreground">No leave history found.</td>
+                      <td colSpan={5} className="py-6 text-center text-muted-foreground">No historical payslips found.</td>
                     </tr>
                   )}
-                  {employee.leaveRequests?.map((leave: any) => (
-                    <tr key={leave.id} className="hover:bg-muted/20">
-                      <td className="py-3 px-5 font-medium">{leave.leaveType.replace('_', ' ')}</td>
-                      <td className="py-3 px-5">{format(new Date(leave.startDate), 'dd MMM yyyy')} - {format(new Date(leave.endDate), 'dd MMM yyyy')}</td>
-                      <td className="py-3 px-5">{leave.daysRequested}</td>
-                      <td className="py-3 px-5">
-                        <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                          leave.status === 'APPROVED' ? 'bg-green-100 text-green-700' :
-                          leave.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
+                  {employee.payrolls?.map((slip: any) => (
+                    <tr key={slip.id} className="hover:bg-muted/20 transition-colors">
+                      <td className="py-3.5 px-4 sm:px-5 font-semibold text-foreground flex items-center">
+                        <FileSignature className="h-4 w-4 mr-2 text-muted-foreground shrink-0" /> 
+                        {slip.batch ? `${slip.batch.month}/${slip.batch.year}` : 'N/A'}
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 font-mono">{Number(slip.grossSalary).toLocaleString()}</td>
+                      <td className="py-3.5 px-4 sm:px-5 font-mono font-bold text-emerald-600">{Number(slip.netSalary).toLocaleString()}</td>
+                      <td className="py-3.5 px-4 sm:px-5">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          slip.batch?.status === 'PAID' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
                         }`}>
-                          {leave.status}
+                          {slip.batch?.status || 'PROCESSING'}
                         </span>
+                      </td>
+                      <td className="py-3.5 px-4 sm:px-5 text-right">
+                        <button 
+                          onClick={() => setSelectedSlipForPayslip({
+                            ...slip,
+                            salaryMonth: slip.batch ? `${new Date(slip.batch.year, slip.batch.month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })}` : (slip.month ? `${slip.month}/${slip.year}` : 'Current Month'),
+                            employee: employee,
+                            basicSalary: slip.basicSalary ?? employee.basicSalary ?? 0,
+                            housingAllowance: slip.housingAllowance ?? employee.housingAllowance ?? 0,
+                            transportAllowance: slip.transportAllowance ?? employee.transportAllowance ?? 0,
+                            otherAllowances: slip.otherAllowances ?? employee.otherAllowance ?? 0,
+                            extraHoursPay: slip.extraHoursPay ?? 0,
+                            absenceDeduction: slip.absenceDeduction ?? 0,
+                            sickLeaveDeduction: slip.sickLeaveDeduction ?? 0,
+                            otherDeductions: slip.otherDeductions ?? 0,
+                            netSalary: slip.netSalary ?? (Number(slip.grossSalary) || Number(employee.basicSalary))
+                          })}
+                          className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1.5"
+                        >
+                          <Printer className="h-3.5 w-3.5" /> PDF
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -401,56 +601,99 @@ export default function EmployeeDetail() {
             </div>
           </div>
         )}
-
-        {/* TAB 5: PAYSLIPS */}
-        {activeTab === 'PAYSLIPS' && (
-          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-border">
-              <h3 className="font-semibold">Historical Payslips</h3>
-            </div>
-            <table className="w-full text-sm">
-              <thead className="bg-muted/30 text-muted-foreground">
-                <tr>
-                  <th className="text-left py-3 px-5 font-medium">Payroll Month</th>
-                  <th className="text-left py-3 px-5 font-medium">Gross Total (QAR)</th>
-                  <th className="text-left py-3 px-5 font-medium">Net Paid (QAR)</th>
-                  <th className="text-left py-3 px-5 font-medium">Status</th>
-                  <th className="text-right py-3 px-5 font-medium">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {employee.payrolls?.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="py-4 text-center text-muted-foreground">No historical payslips found.</td>
-                  </tr>
+        {/* TAB 6: PERFORMANCE */}
+        {activeTab === 'PERFORMANCE' && (
+          <div className="space-y-6">
+            <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-border flex justify-between items-center">
+                <h3 className="font-semibold">Performance Appraisals</h3>
+                <Link to="/performance" className="text-sm text-primary hover:underline font-medium">Full Performance History</Link>
+              </div>
+              <div className="p-5">
+                {employee.performanceAppraisals?.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-4 text-sm">No appraisals found.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {employee.performanceAppraisals?.map((app: any) => (
+                      <div key={app.id} className="p-4 border rounded-lg flex justify-between items-center">
+                        <div>
+                          <p className="font-medium">{app.reviewPeriod}</p>
+                          <p className="text-sm text-muted-foreground">{app.comments || 'No comments'}</p>
+                        </div>
+                        <div className="flex items-center space-x-1">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <div key={star} className={`w-4 h-4 rounded-full ${star <= app.rating ? 'bg-primary' : 'bg-muted'}`} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
-                {employee.payrolls?.map((slip: any) => (
-                  <tr key={slip.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="py-4 px-5 font-semibold text-foreground flex items-center">
-                      <FileSignature className="h-4 w-4 mr-2 text-muted-foreground" /> 
-                      {slip.batch ? `${slip.batch.month}/${slip.batch.year}` : 'N/A'}
-                    </td>
-                    <td className="py-4 px-5 font-mono">{Number(slip.grossSalary).toLocaleString()}</td>
-                    <td className="py-4 px-5 font-mono font-bold text-green-600">{Number(slip.netSalary).toLocaleString()}</td>
-                    <td className="py-4 px-5">
-                      <span className={`px-2 py-1 rounded text-xs font-semibold ${
-                        slip.batch?.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
-                      }`}>
-                        {slip.batch?.status || 'PROCESSING'}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <button 
-                        onClick={() => window.print()}
-                        className="text-xs font-medium text-primary hover:underline"
-                      >
-                        View / Print PDF
-                      </button>
-                    </td>
+              </div>
+            </div>
+            
+            <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-border flex justify-between items-center">
+                <h3 className="font-semibold">Assigned Assets</h3>
+              </div>
+              <div className="p-5">
+                {employee.assets?.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-4 text-sm">No assets assigned.</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {employee.assets?.map((asset: any) => (
+                      <li key={asset.id} className="py-3 flex justify-between">
+                        <span>{asset.assetName} <span className="text-xs text-muted-foreground ml-2">({asset.assetTag})</span></span>
+                        <Badge className="bg-muted text-muted-foreground hover:bg-muted">{asset.status}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 7: LOANS */}
+        {activeTab === 'LOANS' && (
+          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-border flex justify-between items-center">
+              <h3 className="font-semibold text-sm sm:text-base">Loans & Salary Advances</h3>
+              <Link to="/loans" className="text-xs sm:text-sm text-primary hover:underline font-medium">Manage Loans</Link>
+            </div>
+            <div className="overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <table className="w-full text-xs sm:text-sm min-w-[500px]">
+                <thead className="bg-muted/30 text-muted-foreground">
+                  <tr>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Type</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Total Amount</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Remaining</th>
+                    <th className="text-left py-3 px-4 sm:px-5 font-semibold">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {(!employee.loans || employee.loans.length === 0) && (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-muted-foreground">No loans found.</td>
+                    </tr>
+                  )}
+                  {employee.loans?.map((loan: any) => (
+                    <tr key={loan.id} className="hover:bg-muted/20">
+                      <td className="py-3 px-4 sm:px-5">{loan.type}</td>
+                      <td className="py-3 px-4 sm:px-5">QAR {Number(loan.totalAmount).toLocaleString()}</td>
+                      <td className="py-3 px-4 sm:px-5 font-bold text-rose-600">QAR {Number(loan.remainingAmount).toLocaleString()}</td>
+                      <td className="py-3 px-4 sm:px-5">
+                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          loan.status === 'ACTIVE' ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20' : 'bg-muted text-muted-foreground'
+                        }`}>
+                          {loan.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -462,6 +705,77 @@ export default function EmployeeDetail() {
         onSuccess={() => window.location.reload()} // Quick hack to refresh data without full refetch logic here
         initialData={employee}
       />
+
+      <PayslipModal
+        isOpen={!!selectedSlipForPayslip}
+        onClose={() => setSelectedSlipForPayslip(null)}
+        record={selectedSlipForPayslip}
+      />
+
+      {/* Change Employee ID Modal */}
+      {isEmpIdModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-card w-full max-w-md rounded-2xl border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-muted/30">
+              <h3 className="font-bold text-base text-foreground flex items-center gap-2">
+                <Edit2 className="h-4 w-4 text-primary" />
+                Change Employee ID
+              </h3>
+              <button 
+                onClick={() => setIsEmpIdModalOpen(false)}
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdateEmpCode} className="p-5 space-y-4">
+              <p className="text-xs text-muted-foreground">
+                Update the official Employee ID / Code for <strong className="text-foreground">{employee.firstName} {employee.lastName}</strong>.
+              </p>
+              
+              {empCodeError && (
+                <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl font-medium">
+                  {empCodeError}
+                </div>
+              )}
+              {empCodeSuccess && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium">
+                  ✓ Employee ID updated successfully!
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">Employee ID</label>
+                <input
+                  type="text"
+                  value={newEmpCode}
+                  onChange={(e) => setNewEmpCode(e.target.value)}
+                  placeholder="e.g. EMP-10025"
+                  className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm font-mono border border-input rounded-xl bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setIsEmpIdModalOpen(false)}
+                  className="px-4 py-2 min-h-[40px] text-xs font-semibold border rounded-xl hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdatingEmpCode || empCodeSuccess}
+                  className="px-5 py-2 min-h-[40px] text-xs font-semibold bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 disabled:opacity-50 shadow-sm"
+                >
+                  {isUpdatingEmpCode ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
