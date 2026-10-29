@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -297,16 +297,16 @@ export default function Login() {
             </form>
           </div>
 
-          {/* New Company Registration - Single Line Link */}
+          {/* Just Text - Register Company Link */}
           <p className="mt-5 text-center text-xs text-muted-foreground">
             New Company Setup?{' '}
-            <button
-              type="button"
-              onClick={() => navigate('/register')}
-              className="text-primary font-semibold hover:underline cursor-pointer"
+            <Link
+              to="/register"
+              className="text-primary font-semibold hover:underline inline-flex items-center gap-0.5"
             >
-              Register here
-            </button>
+              Register Company
+              <ArrowRight className="h-3 w-3" />
+            </Link>
           </p>
 
           <div className="mt-6 text-center">
