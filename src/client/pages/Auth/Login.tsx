@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
-import { ShieldCheck, Lock, Mail, Loader2, LogIn, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, Loader2, LogIn, ArrowRight, Eye, EyeOff, Phone, Building2, MessageCircle } from 'lucide-react';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -35,7 +35,10 @@ export default function Login() {
       setIsSubmitting(true);
       setAuthError(null);
       
-      const res = await api.post('/auth/login', data);
+      const res = await api.post('/auth/login', {
+        email: data.email.toLowerCase().trim(),
+        password: data.password
+      });
       
       // Store token and user data in context
       login(res.data.accessToken, res.data.user);
@@ -105,11 +108,33 @@ export default function Login() {
               </div>
             ))}
           </div>
+
+          {/* Qatar Onboarding Support */}
+          <div className="mt-12 pt-6 border-t border-slate-800/80 w-full max-w-md flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-3">
+            <span className="font-medium text-slate-300">New Company Registration?</span>
+            <div className="flex items-center gap-3">
+              <a 
+                href="https://wa.me/97430954643?text=Hi%2C%20I%20would%20like%20to%20register%20my%20company%20for%20Alfa%20HRMS" 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="hover:text-emerald-400 transition-colors flex items-center gap-1.5"
+              >
+                <Phone className="h-3.5 w-3.5 text-emerald-500" /> +974 30954643
+              </a>
+              <span className="text-slate-600">•</span>
+              <a 
+                href="mailto:info@webbea.qa?subject=New%20Company%20Registration%20-%20Alfa%20HRMS" 
+                className="hover:text-blue-400 transition-colors flex items-center gap-1.5"
+              >
+                <Mail className="h-3.5 w-3.5 text-primary" /> info@webbea.qa
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 
       {/* RIGHT PANEL - Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12 relative overflow-hidden bg-background">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8 lg:p-12 relative overflow-hidden bg-background">
         
         {/* Mobile Background Elements (Visible only on mobile) */}
         <div className="lg:hidden absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
@@ -120,22 +145,22 @@ export default function Login() {
         <div className="w-full max-w-md relative z-10">
           
           {/* Mobile Logo */}
-          <div className="lg:hidden flex justify-center mb-8">
-            <div className="h-16 w-16 bg-gradient-to-tr from-primary to-blue-500 rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20">
-              <ShieldCheck className="h-8 w-8 text-white" />
+          <div className="lg:hidden flex justify-center mb-6 sm:mb-8">
+            <div className="h-14 w-14 sm:h-16 sm:w-16 bg-gradient-to-tr from-primary to-blue-500 rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20">
+              <ShieldCheck className="h-7 w-7 sm:h-8 sm:w-8 text-white" />
             </div>
           </div>
           
-          <div className="mb-10 text-center lg:text-left">
-            <h2 className="text-3xl font-bold text-foreground tracking-tight mb-2">
+          <div className="mb-6 sm:mb-10 text-center lg:text-left">
+            <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mb-2">
               Welcome back
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               Please enter your credentials to access your account.
             </p>
           </div>
 
-          <div className="bg-card/50 backdrop-blur-xl p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.2)] border border-border/50">
+          <div className="bg-card/50 backdrop-blur-xl p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.2)] border border-border/50">
             <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
               
               {authError && (
@@ -157,7 +182,7 @@ export default function Login() {
                   <input
                     type="email"
                     {...register('email')}
-                    className="block w-full pl-11 pr-4 py-3.5 border border-border rounded-xl leading-5 bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
+                    className="block w-full pl-11 pr-4 py-3.5 text-base sm:text-sm border border-border rounded-xl leading-5 bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
                     placeholder="admin@alfaholding.qa"
                   />
                 </div>
@@ -180,7 +205,7 @@ export default function Login() {
                   <input
                     type={showPassword ? "text" : "password"}
                     {...register('password')}
-                    className="block w-full pl-11 pr-11 py-3.5 border border-border rounded-xl leading-5 bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
+                    className="block w-full pl-11 pr-11 py-3.5 text-base sm:text-sm border border-border rounded-xl leading-5 bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-sm"
                     placeholder="••••••••"
                   />
                   <button
@@ -228,10 +253,42 @@ export default function Login() {
             </form>
           </div>
 
-          <div className="mt-8 text-center">
+          {/* New Company Self-Service Registration & Contact - Clean & Simple */}
+          <div className="mt-5 p-3.5 sm:p-4 rounded-xl border border-border/70 bg-card/50 backdrop-blur-xs space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted-foreground font-medium">New Company Setup?</span>
+              <button
+                type="button"
+                onClick={() => navigate('/register')}
+                className="text-primary font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                Register Online <ArrowRight className="h-3 w-3" />
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+              <a
+                href="https://wa.me/97430954643?text=Hi%2C%20I%20would%20like%20to%20register%20my%20company%20for%20Alfa%20HRMS"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground flex items-center gap-1 transition-colors"
+              >
+                <Phone className="h-3 w-3 text-emerald-600" /> +974 30954643
+              </a>
+              <span className="hidden sm:inline opacity-40">•</span>
+              <a
+                href="mailto:info@webbea.qa?subject=New%20Company%20Registration%20-%20Alfa%20HRMS"
+                className="hover:text-foreground flex items-center gap-1 transition-colors"
+              >
+                <Mail className="h-3 w-3 text-primary" /> info@webbea.qa
+              </a>
+            </div>
+          </div>
+
+          <div className="mt-6 text-center">
             <p className="text-xs text-muted-foreground flex items-center justify-center space-x-1">
-              <ShieldCheck className="h-3 w-3" />
-              <span>Protected by Enterprise Grade Security</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
+              <span>Protected by Enterprise Grade Security • State of Qatar</span>
             </p>
           </div>
         </div>
