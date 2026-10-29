@@ -378,56 +378,101 @@ export default function EmployeeDetail() {
             </div>
             
             {employee.documents && employee.documents.length > 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {employee.documents.map((doc: any) => (
-                  <div key={doc.id} className="bg-card border border-border rounded-xl p-4 flex flex-col justify-between hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="bg-primary/10 p-2.5 rounded-lg text-primary">
-                        <FileText className="h-6 w-6" />
-                      </div>
-                      {doc.hasFile ? (
-                        <span className="inline-flex items-center text-xs font-medium text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-200/60">
-                          <CheckCircle2 className="h-3 w-3 mr-1" /> Attached
-                        </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {employee.documents.map((doc: any) => {
+                  const isImage = doc.hasFile && (
+                    doc.documentUrl?.startsWith('data:image/') || 
+                    /\.(png|jpe?g|webp|gif|svg)(\?.*)?$/i.test(doc.documentUrl)
+                  );
+                  const isPdf = doc.hasFile && (
+                    doc.documentUrl?.startsWith('data:application/pdf') || 
+                    /\.pdf(\?.*)?$/i.test(doc.documentUrl)
+                  );
+
+                  return (
+                    <div key={doc.id} className="bg-card border border-border rounded-xl overflow-hidden hover:shadow-lg transition-all duration-200 flex flex-col group">
+                      {/* Document Preview / Thumbnail Area */}
+                      {isImage ? (
+                        <div 
+                          onClick={() => handlePreview(doc)} 
+                          className="relative w-full h-48 bg-muted/30 cursor-pointer overflow-hidden border-b border-border/60 flex items-center justify-center group/img"
+                        >
+                          <img 
+                            src={doc.documentUrl} 
+                            alt={doc.name} 
+                            className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-300" 
+                          />
+                          <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/35 transition-all flex items-center justify-center opacity-0 group-hover/img:opacity-100">
+                            <span className="px-3 py-1.5 bg-black/75 text-white text-xs font-semibold rounded-full flex items-center gap-1.5 shadow-lg backdrop-blur-sm">
+                              <Eye className="h-3.5 w-3.5" /> View Large
+                            </span>
+                          </div>
+                        </div>
+                      ) : isPdf ? (
+                        <div 
+                          onClick={() => handlePreview(doc)} 
+                          className="w-full h-48 bg-rose-500/5 cursor-pointer flex flex-col items-center justify-center border-b border-border/60 hover:bg-rose-500/10 transition-colors"
+                        >
+                          <FileText className="h-12 w-12 text-rose-500 mb-2 group-hover:scale-110 transition-transform" />
+                          <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">PDF Document</span>
+                          <span className="text-[11px] text-muted-foreground mt-0.5">Click to view document</span>
+                        </div>
                       ) : (
-                        <span className="text-[11px] font-medium px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md border border-amber-500/20">
-                          Pending
-                        </span>
+                        <div className="w-full h-36 bg-muted/20 flex flex-col items-center justify-center text-muted-foreground border-b border-border/60">
+                          <FileText className="h-10 w-10 text-muted-foreground/40 mb-1" />
+                          <span className="text-xs font-medium">No preview available</span>
+                        </div>
                       )}
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground mb-1">{doc.name}</h4>
-                      {doc.expiry && (
-                        <p className="text-xs text-muted-foreground mb-3 flex items-center">
-                          <AlertCircle className="h-3.5 w-3.5 mr-1 text-muted-foreground/70" /> Exp: {format(new Date(doc.expiry), 'dd MMM yyyy')}
-                        </p>
-                      )}
-                    </div>
-                    <div className="pt-3 border-t border-border flex justify-between items-center text-xs">
-                      <span className="text-muted-foreground">Added {format(new Date(doc.uploadedAt), 'MMM yyyy')}</span>
-                      <div className="flex items-center space-x-3">
-                        {doc.hasFile ? (
-                          <>
-                            <button 
-                              onClick={() => handlePreview(doc)}
-                              className="text-xs text-primary font-medium hover:underline flex items-center cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 mr-1" /> Preview
-                            </button>
-                            <button 
-                              onClick={() => handleDownload(doc)}
-                              className="text-xs text-primary font-medium hover:underline flex items-center cursor-pointer"
-                            >
-                              <Download className="h-3.5 w-3.5 mr-1" /> Download
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-[11px] text-muted-foreground italic">No file attached</span>
-                        )}
+
+                      {/* Card Content & Details */}
+                      <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <h4 className="font-semibold text-foreground text-sm sm:text-base leading-tight">{doc.name}</h4>
+                            {doc.hasFile ? (
+                              <span className="inline-flex items-center text-[11px] font-semibold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-200/60 shrink-0">
+                                <CheckCircle2 className="h-3 w-3 mr-1" /> Attached
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md border border-amber-500/20 shrink-0">
+                                Pending
+                              </span>
+                            )}
+                          </div>
+                          {doc.expiry && (
+                            <p className="text-xs text-muted-foreground mb-3 flex items-center">
+                              <AlertCircle className="h-3.5 w-3.5 mr-1 text-muted-foreground/70 shrink-0" /> Exp: {format(new Date(doc.expiry), 'dd MMM yyyy')}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-3 border-t border-border flex justify-between items-center text-xs">
+                          <span className="text-muted-foreground text-[11px]">Added {format(new Date(doc.uploadedAt), 'MMM yyyy')}</span>
+                          <div className="flex items-center space-x-2">
+                            {doc.hasFile ? (
+                              <>
+                                <button 
+                                  onClick={() => handlePreview(doc)}
+                                  className="px-2.5 py-1 text-xs text-primary font-medium hover:bg-primary/10 rounded-md flex items-center transition-colors cursor-pointer"
+                                >
+                                  <Eye className="h-3.5 w-3.5 mr-1" /> Preview
+                                </button>
+                                <button 
+                                  onClick={() => handleDownload(doc)}
+                                  className="px-2.5 py-1 text-xs text-foreground font-medium hover:bg-muted rounded-md flex items-center transition-colors cursor-pointer border border-border"
+                                >
+                                  <Download className="h-3.5 w-3.5 mr-1" /> Download
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground italic">No file attached</span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="bg-card border border-dashed border-border rounded-xl p-10 text-center">
