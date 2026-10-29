@@ -253,37 +253,17 @@ export default function Login() {
             </form>
           </div>
 
-          {/* New Company Self-Service Registration & Contact - Clean & Simple */}
-          <div className="mt-5 p-3.5 sm:p-4 rounded-xl border border-border/70 bg-card/50 backdrop-blur-xs space-y-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted-foreground font-medium">New Company Setup?</span>
-              <button
-                type="button"
-                onClick={() => navigate('/register')}
-                className="text-primary font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                Register Online <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
-            <div className="pt-2 border-t border-border/40 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-              <a
-                href="https://wa.me/97430954643?text=Hi%2C%20I%20would%20like%20to%20register%20my%20company%20for%20Alfa%20HRMS"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground flex items-center gap-1 transition-colors"
-              >
-                <Phone className="h-3 w-3 text-emerald-600" /> +974 30954643
-              </a>
-              <span className="hidden sm:inline opacity-40">•</span>
-              <a
-                href="mailto:info@webbea.qa?subject=New%20Company%20Registration%20-%20Alfa%20HRMS"
-                className="hover:text-foreground flex items-center gap-1 transition-colors"
-              >
-                <Mail className="h-3 w-3 text-primary" /> info@webbea.qa
-              </a>
-            </div>
-          </div>
+          {/* New Company Registration - Single Line Link */}
+          <p className="mt-5 text-center text-xs text-muted-foreground">
+            New Company Setup?{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/register')}
+              className="text-primary font-semibold hover:underline cursor-pointer"
+            >
+              Register here
+            </button>
+          </p>
 
           <div className="mt-6 text-center">
             <p className="text-xs text-muted-foreground flex items-center justify-center space-x-1">
