@@ -4,15 +4,26 @@ import App from './App';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 
-// Register the PWA service worker
+// Register the PWA service worker with immediate auto-update
 const updateSW = registerSW({
+  immediate: true,
   onNeedRefresh() {
-    console.log('New content available, click on reload button to update.');
+    console.log('[PWA] New version detected, reloading app...');
+    updateSW(true);
   },
   onOfflineReady() {
-    console.log('App ready to work offline');
+    console.log('[PWA] App ready to work offline');
   },
 });
+
+// Force check for updates and refresh service worker caches
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    for (const registration of registrations) {
+      registration.update().catch(() => {});
+    }
+  });
+}
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
