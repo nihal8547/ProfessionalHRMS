@@ -30,13 +30,45 @@ export default function EmployeeDetail() {
       alert('Document file is not available.');
       return;
     }
+    const cleanDocName = (doc.name || 'Document').replace(/[^a-zA-Z0-9_-]/g, '_');
     const link = document.createElement('a');
     link.href = doc.documentUrl;
-    link.download = `${employee?.firstName || 'Employee'}_${doc.name || 'Document'}`;
+    link.download = `${employee?.firstName || 'Employee'}_${cleanDocName}`;
     link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const handlePreview = (doc: any) => {
+    if (!doc.documentUrl || doc.documentUrl === 'pending') {
+      alert('Document file is not available.');
+      return;
+    }
+    if (doc.documentUrl.startsWith('data:')) {
+      const win = window.open('');
+      if (win) {
+        win.document.write(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>${doc.name || 'Document'}</title>
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <style>
+                body { margin: 0; background: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
+                img { max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+              </style>
+            </head>
+            <body>
+              <img src="${doc.documentUrl}" alt="${doc.name || 'Document'}" />
+            </body>
+          </html>
+        `);
+        win.document.close();
+        return;
+      }
+    }
+    window.open(doc.documentUrl, '_blank');
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -91,27 +123,8 @@ export default function EmployeeDetail() {
         
         documents: data.documents?.map((d: any) => {
           const hasFile = Boolean(d.documentUrl && d.documentUrl !== 'pending');
-          let fileType = 'DOC';
-          if (hasFile) {
-            if (d.documentUrl.startsWith('data:image/')) {
-              fileType = 'IMAGE';
-            } else if (d.documentUrl.startsWith('data:application/pdf')) {
-              fileType = 'PDF';
-            } else {
-              try {
-                const clean = d.documentUrl.split('?')[0].split('#')[0];
-                const parts = clean.split('.');
-                const ext = parts.length > 1 ? parts.pop()?.toUpperCase() : '';
-                if (ext && ext.length >= 2 && ext.length <= 4 && !ext.includes('/')) {
-                  fileType = ext;
-                }
-              } catch {
-                fileType = 'DOC';
-              }
-            }
-          }
-
-          const docLabel = d.title || (
+          const isInvalidTitle = !d.title || d.title.startsWith('data:') || d.title.length > 40;
+          const docLabel = (!isInvalidTitle && d.title) || (
             d.docType === 'QID' ? 'Qatar ID (QID)' :
             d.docType === 'PASSPORT' ? 'Passport' :
             d.docType === 'HEALTH_CARD' ? 'Health Card' :
@@ -123,7 +136,6 @@ export default function EmployeeDetail() {
           return {
             id: d.id,
             name: docLabel,
-            type: fileType,
             hasFile,
             documentUrl: d.documentUrl,
             expiry: d.expiryDate,
@@ -366,8 +378,8 @@ export default function EmployeeDetail() {
                         <FileText className="h-6 w-6" />
                       </div>
                       {doc.hasFile ? (
-                        <span className="text-xs font-semibold px-2.5 py-1 bg-muted rounded-md text-foreground">
-                          {doc.type}
+                        <span className="inline-flex items-center text-xs font-medium text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400 px-2.5 py-1 rounded-full border border-emerald-200/60">
+                          <CheckCircle2 className="h-3 w-3 mr-1" /> Attached
                         </span>
                       ) : (
                         <span className="text-[11px] font-medium px-2 py-0.5 bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-md border border-amber-500/20">
@@ -389,16 +401,16 @@ export default function EmployeeDetail() {
                         {doc.hasFile ? (
                           <>
                             <button 
-                              onClick={() => window.open(doc.documentUrl, '_blank')}
-                              className="text-xs text-primary font-medium hover:underline flex items-center"
+                              onClick={() => handlePreview(doc)}
+                              className="text-xs text-primary font-medium hover:underline flex items-center cursor-pointer"
                             >
-                              <Eye className="h-3 w-3 mr-1" /> Preview
+                              <Eye className="h-3.5 w-3.5 mr-1" /> Preview
                             </button>
                             <button 
                               onClick={() => handleDownload(doc)}
-                              className="text-xs text-primary font-medium hover:underline flex items-center"
+                              className="text-xs text-primary font-medium hover:underline flex items-center cursor-pointer"
                             >
-                              <Download className="h-3 w-3 mr-1" /> Download
+                              <Download className="h-3.5 w-3.5 mr-1" /> Download
                             </button>
                           </>
                         ) : (
