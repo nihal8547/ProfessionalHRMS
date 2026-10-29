@@ -22,23 +22,38 @@ const EmailSettings = React.lazy(() => import('@/pages/Settings/EmailSettings'))
 const SettingsLayout = React.lazy(() => import('@/pages/Settings/SettingsLayout'));
 const RolesSettings = React.lazy(() => import('@/pages/Settings/RolesSettings')); 
 const UsersSettings = React.lazy(() => import('@/pages/Settings/UsersSettings'));
+const SubscriptionBilling = React.lazy(() => import('@/pages/Settings/SubscriptionBilling'));
 const ApprovalsDashboard = React.lazy(() => import('@/pages/Approvals/ApprovalsDashboard'));
 const LoanManagement = React.lazy(() => import('@/pages/Loans/LoanManagement'));
 const ExpenseClaims = React.lazy(() => import('@/pages/Expenses/ExpenseClaims'));
 const CandidatePipeline = React.lazy(() => import('@/pages/Recruitment/CandidatePipeline'));
+const JobVacancies = React.lazy(() => import('@/pages/Recruitment/JobVacancies'));
 const OnboardingChecklist = React.lazy(() => import('@/pages/Recruitment/OnboardingChecklist'));
 
 const EmployeeDashboard = React.lazy(() => import('@/pages/ESS/EmployeeDashboard'));
+const MyProfile = React.lazy(() => import('@/pages/ESS/MyProfile'));
 const MyPayslips = React.lazy(() => import('@/pages/ESS/MyPayslips'));
 const MyLeaves = React.lazy(() => import('@/pages/ESS/MyLeaves'));
+const MyAppraisals = React.lazy(() => import('@/pages/ESS/MyAppraisals'));
 
 const DisciplinaryTracker = React.lazy(() => import('@/pages/Performance/DisciplinaryTracker'));
 const AppraisalList = React.lazy(() => import('@/pages/Performance/AppraisalList'));
+const TemplateManager = React.lazy(() => import('@/pages/Performance/TemplateManager'));
+const AppraisalEvaluation = React.lazy(() => import('@/pages/Performance/AppraisalEvaluation'));
 
 const OffboardingHub = React.lazy(() => import('@/pages/Offboarding/OffboardingHub'));
 const FlightTickets = React.lazy(() => import('@/pages/Offboarding/FlightTickets'));
 
+const ReportsDashboard = React.lazy(() => import('@/pages/Reports/ReportsDashboard'));
+const HeadCountReport = React.lazy(() => import('@/pages/Reports/HeadCountReport'));
+const LeaveReport = React.lazy(() => import('@/pages/Reports/LeaveReport'));
+const AttendanceReport = React.lazy(() => import('@/pages/Reports/AttendanceReport'));
+const SalaryReport = React.lazy(() => import('@/pages/Reports/SalaryReport'));
+const EmployeeReport = React.lazy(() => import('@/pages/Reports/EmployeeReport'));
+const AdvancedReportBuilder = React.lazy(() => import('@/pages/Reports/AdvancedReportBuilder'));
+
 const Login = React.lazy(() => import('@/pages/Auth/Login'));
+const SuperAdminDashboard = React.lazy(() => import('@/pages/SuperAdmin/SuperAdminDashboard'));
 
 const ProtectedRoute = ({ children, requiredModule, requiredAction }: { children: JSX.Element, requiredModule?: string, requiredAction?: string }) => {
   const { user, isLoading, hasPermission } = useAuth();
@@ -62,13 +77,21 @@ const IndexRoute = () => {
 };
 
 const PublicApplicationPage = React.lazy(() => import('@/pages/Recruitment/PublicApplicationPage'));
+const EmployeeRegistration = React.lazy(() => import('@/pages/Employees/EmployeeRegistration'));
+const Register = React.lazy(() => import('@/pages/Auth/Register'));
+const ResetPassword = React.lazy(() => import('@/pages/Auth/ResetPassword'));
 
 export const AppRoutes = () => {
   return (
     <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
       <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/super-admin" element={<SuperAdminDashboard />} />
+      <Route path="/admin" element={<SuperAdminDashboard />} />
       <Route path="/apply/:companyId" element={<PublicApplicationPage />} />
+      <Route path="/register-employee/:companyId" element={<EmployeeRegistration />} />
       
       <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
         <Route index element={<IndexRoute />} />
@@ -108,6 +131,11 @@ export const AppRoutes = () => {
         <Route path="recruitment" element={
           <ProtectedRoute requiredModule="recruitment">
             <CandidatePipeline />
+          </ProtectedRoute>
+        } />
+        <Route path="recruitment/vacancies" element={
+          <ProtectedRoute requiredModule="recruitment">
+            <JobVacancies />
           </ProtectedRoute>
         } />
         <Route path="recruitment/onboarding/:candidateId" element={
@@ -157,6 +185,12 @@ export const AppRoutes = () => {
             <EmployeeDashboard />
           </ProtectedRoute>
         } />
+
+        <Route path="ess/profile" element={
+          <ProtectedRoute>
+            <MyProfile />
+          </ProtectedRoute>
+        } />
         
         <Route path="ess/payslips" element={
           <ProtectedRoute>
@@ -169,6 +203,12 @@ export const AppRoutes = () => {
             <MyLeaves />
           </ProtectedRoute>
         } />
+        
+        <Route path="ess/appraisals" element={
+          <ProtectedRoute>
+            <MyAppraisals />
+          </ProtectedRoute>
+        } />
 
         <Route path="performance/disciplinary" element={
           <ProtectedRoute requiredModule="performance">
@@ -179,6 +219,18 @@ export const AppRoutes = () => {
         <Route path="performance/appraisals" element={
           <ProtectedRoute requiredModule="performance">
             <AppraisalList />
+          </ProtectedRoute>
+        } />
+
+        <Route path="performance/templates" element={
+          <ProtectedRoute requiredModule="performance">
+            <TemplateManager />
+          </ProtectedRoute>
+        } />
+
+        <Route path="performance/evaluate/:id" element={
+          <ProtectedRoute requiredModule="performance">
+            <AppraisalEvaluation />
           </ProtectedRoute>
         } />
 
@@ -206,6 +258,7 @@ export const AppRoutes = () => {
           </ProtectedRoute>
         }>
           <Route index element={<CompanySettings />} />
+          <Route path="billing" element={<SubscriptionBilling />} />
           <Route path="roles" element={<RolesSettings />} />
           <Route path="users" element={<UsersSettings />} />
           <Route path="email" element={<EmailSettings />} />
@@ -217,6 +270,15 @@ export const AppRoutes = () => {
             <ApprovalsDashboard />
           </ProtectedRoute>
         } />
+
+        {/* Reports Module Routes */}
+        <Route path="reports" element={<ReportsDashboard />} />
+        <Route path="reports/headcount" element={<HeadCountReport />} />
+        <Route path="reports/leaves" element={<LeaveReport />} />
+        <Route path="reports/attendance" element={<AttendanceReport />} />
+        <Route path="reports/salary" element={<SalaryReport />} />
+        <Route path="reports/employees" element={<EmployeeReport />} />
+        <Route path="reports/advanced" element={<AdvancedReportBuilder />} />
       </Route>
 
       <Route path="/unauthorized" element={<div className="p-8 text-red-600">Unauthorized Access</div>} />

@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
-import { ShieldCheck, Lock, Mail, Loader2, LogIn, ArrowRight, Eye, EyeOff, Phone, Building2, MessageCircle } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, Loader2, LogIn, ArrowRight, Eye, EyeOff, Phone, Building2, MessageCircle, CheckCircle2, X } from 'lucide-react';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -20,6 +20,41 @@ export default function Login() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Forgot Password modal state
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const [forgotSuccess, setForgotSuccess] = useState<string | null>(null);
+  const [forgotError, setForgotError] = useState<string | null>(null);
+  const [directResetUrl, setDirectResetUrl] = useState<string | null>(null);
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail) {
+      setForgotError('Please enter your email address');
+      return;
+    }
+    try {
+      setIsSendingReset(true);
+      setForgotError(null);
+      setForgotSuccess(null);
+      setDirectResetUrl(null);
+
+      const res = await api.post('/auth/forgot-password', {
+        email: forgotEmail.trim()
+      });
+
+      setForgotSuccess(res.data.message || 'Password reset instructions have been generated.');
+      if (res.data.data?.resetUrl) {
+        setDirectResetUrl(res.data.data.resetUrl);
+      }
+    } catch (err: any) {
+      setForgotError(err.response?.data?.message || err.message || 'Failed to process password reset request.');
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -194,9 +229,18 @@ export default function Login() {
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-foreground tracking-wide flex justify-between">
                   <span>Password</span>
-                  <a href="#" className="text-primary hover:text-primary/80 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgotModalOpen(true);
+                      setForgotError(null);
+                      setForgotSuccess(null);
+                      setDirectResetUrl(null);
+                    }}
+                    className="text-primary hover:text-primary/80 transition-colors font-medium cursor-pointer"
+                  >
                     Forgot?
-                  </a>
+                  </button>
                 </label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">
@@ -273,6 +317,147 @@ export default function Login() {
           </div>
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {isForgotModalOpen && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setIsForgotModalOpen(false)}
+        >
+          <div 
+            className="bg-card border border-border rounded-2xl max-w-md w-full overflow-hidden shadow-2xl p-6 animate-in zoom-in-95 duration-200 relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setIsForgotModalOpen(false)}
+              className="absolute top-4 right-4 p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Lock className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-foreground">Reset Password</h3>
+                <p className="text-xs text-muted-foreground">Receive reset instructions for your corporate account</p>
+              </div>
+            </div>
+
+            {forgotSuccess ? (
+              <div className="space-y-4 py-2">
+                <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 rounded-xl text-xs space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>Instructions Ready</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed">{forgotSuccess}</p>
+                </div>
+
+                {directResetUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsForgotModalOpen(false);
+                      const url = new URL(directResetUrl);
+                      navigate(`/reset-password${url.search}`);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <span>Proceed to Set New Password</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsForgotModalOpen(false)}
+                  className="w-full py-2 px-4 rounded-xl border border-border text-xs font-semibold hover:bg-muted transition-colors cursor-pointer"
+                >
+                  Done & Back to Sign In
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleForgotSubmit} className="space-y-4">
+                {forgotError && (
+                  <div className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-xl font-medium">
+                    {forgotError}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">Corporate Email Address</label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground">
+                      <Mail className="h-4 w-4" />
+                    </div>
+                    <input
+                      type="email"
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="e.g. employee@company.qa"
+                      required
+                      autoFocus
+                      className="w-full pl-9 pr-3.5 py-2.5 min-h-[44px] text-sm border border-input rounded-xl bg-background text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
+                    />
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Enter the email associated with your Alfa HRMS profile.
+                  </p>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsForgotModalOpen(false)}
+                    className="px-4 py-2 min-h-[40px] text-xs font-semibold border rounded-xl hover:bg-muted transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSendingReset}
+                    className="px-5 py-2 min-h-[40px] text-xs font-semibold bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  >
+                    {isSendingReset ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Sending...</span>
+                      </>
+                    ) : (
+                      <span>Send Reset Link</span>
+                    )}
+                  </button>
+                </div>
+
+                <div className="pt-3 border-t border-border/50 text-center">
+                  <p className="text-[11px] text-muted-foreground mb-1.5">
+                    Need immediate assistance from your HR desk?
+                  </p>
+                  <div className="flex items-center justify-center gap-3 text-xs">
+                    <a
+                      href="https://wa.me/97430954643?text=Hi%2C%20I%20need%20help%20resetting%20my%20Alfa%20HRMS%20password"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 text-[11px] font-medium"
+                    >
+                      <Phone className="h-3 w-3" /> WhatsApp Support
+                    </a>
+                    <span className="opacity-40">•</span>
+                    <a
+                      href="mailto:info@webbea.qa?subject=Password%20Reset%20Assistance%20-%20Alfa%20HRMS"
+                      className="text-primary hover:underline flex items-center gap-1 text-[11px] font-medium"
+                    >
+                      <Mail className="h-3 w-3" /> Email Support
+                    </a>
+                  </div>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
