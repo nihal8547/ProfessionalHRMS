@@ -25,12 +25,43 @@ export default function EmployeeDetail() {
   const [empCodeError, setEmpCodeError] = useState('');
   const [empCodeSuccess, setEmpCodeSuccess] = useState(false);
 
+  // State for in-app document preview modal (prevents data URL top-frame navigation errors)
+  const [previewDoc, setPreviewDoc] = useState<any>(null);
+
   const handleDownload = (doc: any) => {
     if (!doc.documentUrl || doc.documentUrl === 'pending') {
       alert('Document file is not available.');
       return;
     }
     const cleanDocName = (doc.name || 'Document').replace(/[^a-zA-Z0-9_-]/g, '_');
+    
+    // For base64 data URLs, convert to Blob to prevent browser navigation block
+    if (doc.documentUrl.startsWith('data:')) {
+      try {
+        const arr = doc.documentUrl.split(',');
+        const mime = arr[0].match(/:(.*?);/)?.[1] || 'image/png';
+        const bstr = atob(arr[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+          u8arr[n] = bstr.charCodeAt(n);
+        }
+        const blob = new Blob([u8arr], { type: mime });
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        const ext = mime.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+        link.download = `${employee?.firstName || 'Employee'}_${cleanDocName}.${ext}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        return;
+      } catch (e) {
+        console.error('Blob download failed', e);
+      }
+    }
+
     const link = document.createElement('a');
     link.href = doc.documentUrl;
     link.download = `${employee?.firstName || 'Employee'}_${cleanDocName}`;
@@ -45,30 +76,7 @@ export default function EmployeeDetail() {
       alert('Document file is not available.');
       return;
     }
-    if (doc.documentUrl.startsWith('data:')) {
-      const win = window.open('');
-      if (win) {
-        win.document.write(`
-          <!DOCTYPE html>
-          <html>
-            <head>
-              <title>${doc.name || 'Document'}</title>
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <style>
-                body { margin: 0; background: #0f172a; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
-                img { max-width: 100%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
-              </style>
-            </head>
-            <body>
-              <img src="${doc.documentUrl}" alt="${doc.name || 'Document'}" />
-            </body>
-          </html>
-        `);
-        win.document.close();
-        return;
-      }
-    }
-    window.open(doc.documentUrl, '_blank');
+    setPreviewDoc(doc);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -785,6 +793,73 @@ export default function EmployeeDetail() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* In-App Document Preview Modal (Prevents top-frame data URL navigation restrictions) */}
+      {previewDoc && (
+        <div 
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div 
+            className="bg-card border border-border rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-border bg-muted/40">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 bg-primary/10 rounded-xl text-primary shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm sm:text-base text-foreground truncate">{previewDoc.name}</h3>
+                  {previewDoc.expiry && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Expires: {format(new Date(previewDoc.expiry), 'dd MMM yyyy')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => handleDownload(previewDoc)}
+                  className="px-3 py-1.5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold rounded-xl flex items-center shadow-sm transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5 mr-1.5" /> Download
+                </button>
+                <button
+                  onClick={() => setPreviewDoc(null)}
+                  className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl transition-colors"
+                  title="Close preview"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-3 sm:p-6 overflow-auto flex items-center justify-center bg-slate-950/20 min-h-[300px] max-h-[75vh]">
+              {previewDoc.documentUrl.startsWith('data:image/') || /\.(png|jpe?g|webp|gif)$/i.test(previewDoc.documentUrl) ? (
+                <img 
+                  src={previewDoc.documentUrl} 
+                  alt={previewDoc.name} 
+                  className="max-h-[70vh] max-w-full object-contain rounded-xl shadow-lg border border-border/80 bg-white" 
+                />
+              ) : previewDoc.documentUrl.startsWith('data:application/pdf') || /\.pdf$/i.test(previewDoc.documentUrl) ? (
+                <iframe 
+                  src={previewDoc.documentUrl} 
+                  title={previewDoc.name} 
+                  className="w-full h-[70vh] rounded-xl border border-border bg-white"
+                />
+              ) : (
+                <div className="text-center py-12 px-4">
+                  <FileText className="h-14 w-14 text-muted-foreground/40 mx-auto mb-3" />
+                  <p className="text-sm font-semibold text-foreground">File preview not available directly</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xs mx-auto">Click the download button above to save and view this document on your device.</p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
