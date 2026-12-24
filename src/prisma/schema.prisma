@@ -20,6 +20,7 @@ model Company {
   bankName            String?
   documentHeader      String?
   documentFooter      String?
+  logoUrl             String?
   
   users               User[]
   employees           Employee[]
@@ -31,6 +32,11 @@ model Company {
   roles               Role[]
   candidates          Candidate[]
   payrollBatches      PayrollBatch[]
+  performanceTemplates PerformanceTemplate[]
+  jobVacancies        JobVacancy[]
+  reportTemplates     ReportTemplate[]
+  assets              CompanyAsset[]
+  subscription        Subscription?
   
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -53,17 +59,22 @@ model CompanyDocument {
 }
 
 model User {
-  id        String    @id @default(uuid())
-  companyId String
-  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  email     String    @unique
-  password  String
-  roleId    String?
-  role      Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
-  employee  Employee?
-  isActive  Boolean   @default(true)
+  id              String    @id @default(uuid())
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email           String    @unique
+  name            String?
+  password        String
+  roleId          String?
+  role            Role?     @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  employee        Employee?
+  profileImageUrl String?
+  isActive        Boolean   @default(true)
   
   approvedOvertimes OvertimeRecord[] @relation("OvertimeApprover")
+  
+  createdReports    ReportTemplate[] @relation("CreatedReports")
+  scheduledReports  ReportSchedule[] @relation("ScheduledReports")
   
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -103,7 +114,7 @@ model RolePermission {
 
 model Employee {
   id                 String             @id @default(uuid())
-  empCode            String             @unique
+  empCode            String
   userId             String?            @unique
   user               User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   companyId          String
@@ -111,8 +122,8 @@ model Employee {
   
   firstName          String
   lastName           String
-  qidNumber          String             @unique // 11-digit Qatar ID
-  passportNumber     String             @unique
+  qidNumber          String             // 11-digit Qatar ID
+  passportNumber     String
   nationality        String
   department         String             @default("General")
   designation        String             @default("Employee")
@@ -120,7 +131,7 @@ model Employee {
   joinDate           DateTime           @db.Date
   probationPeriod    Int                @default(180)
   
-  basicSalary        Decimal            @db.Decimal(12, 2)
+  basicSalary        Decimal            @default(0) @db.Decimal(12, 2)
   housingAllowance   Decimal            @default(0) @db.Decimal(12, 2)
   transportAllowance Decimal            @default(0) @db.Decimal(12, 2)
   otherAllowances    Decimal            @default(0) @db.Decimal(12, 2)
@@ -146,9 +157,19 @@ model Employee {
   offboardingRecords OffboardingRecord[]
   flightTickets      FlightTicket[]
   
+  employeeCategory   String             @default("Office")
+  
+  // Leave Balance Configurations
+  customLeaveBalance Decimal?           @db.Decimal(5, 2)
+  annualLeaveDays    Decimal            @default(30) @db.Decimal(5, 2)
+  leaveBalanceAsOf   DateTime?          @db.Date
+  leaveBalanceRemarks String?
+  
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
+  @@unique([companyId, empCode])
+  @@unique([companyId, qidNumber])
   @@index([companyId])
   @@index([qidNumber])
   @@index([empCode])
@@ -389,14 +410,18 @@ model ExpenseClaim {
 // 2. കമ്പനി അസറ്റ് മാനേജ്മെന്റ് (Company Asset Management)
 model CompanyAsset {
   id            String    @id @default(uuid())
+  companyId     String
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   employeeId    String?
   employee      Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
   assetName     String    // E.g., MacBook Pro, SIM Card, Toyota Hilux
-  assetTag      String    @unique
+  assetTag      String
   assignedDate  DateTime?
   returnedDate  DateTime?
   status        String    @default("ASSIGNED") // ASSIGNED, RETURNED, DAMAGED
 
+  @@unique([companyId, assetTag])
+  @@index([companyId])
   @@index([employeeId])
 }
 
@@ -445,7 +470,7 @@ model BiometricDevice {
   port           Int?            @default(4370)
   commKey        Int?            @default(0)
   
-  serialNumber   String?         @unique
+  serialNumber   String?
   apiToken       String?
   
   status         DeviceStatus    @default(OFFLINE)
@@ -457,6 +482,9 @@ model BiometricDevice {
   rawLogs        RawAttendanceLog[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+
+  @@unique([companyId, serialNumber])
+  @@index([companyId])
 }
 
 model RawAttendanceLog {
@@ -575,7 +603,7 @@ model Candidate {
   
   firstName         String
   lastName          String
-  email             String            @unique
+  email             String
   phone             String?
   passportNumber    String?
   nationality       String?
@@ -584,12 +612,20 @@ model Candidate {
   expectedSalary    Decimal?          @db.Decimal(12, 2)
   status            CandidateStatus   @default(APPLIED)
   cvUrl             String?
+  cvFileName        String?
+  experienceYears   String?
+  education         String?
+  skills            String?
+  currentLocation   String?
+  noticePeriod      String?
+  cvSummary         String?
   
   onboarding        OnboardingChecklist?
   
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
+  @@unique([companyId, email])
   @@index([companyId])
   @@index([status])
 }
@@ -645,19 +681,60 @@ enum DisciplinaryType {
   DEDUCTION
 }
 
+enum AppraisalStatus {
+  SELF_EVALUATION_PENDING
+  MANAGER_EVALUATION_PENDING
+  COMPLETED
+  OVERDUE
+}
+
+model PerformanceTemplate {
+  id              String            @id @default(uuid())
+  companyId       String
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  department      String?           // Optional, for department-specific templates
+  questions       Json              // Array of { id, text, type: "rating" | "text" | "yes_no" }
+  
+  appraisals      PerformanceAppraisal[]
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([companyId])
+}
+
 model PerformanceAppraisal {
   id              String            @id @default(uuid())
   employeeId      String
   employee        Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  
+  templateId      String?
+  template        PerformanceTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  
   reviewPeriod    String            // e.g., "Q3 2026", "Annual 2026"
-  rating          Int               // 1 to 5 scale
-  comments        String?
-  reviewerId      String            // ID of the User who submitted it
+  status          AppraisalStatus   @default(SELF_EVALUATION_PENDING)
+  
+  // Data
+  selfEvaluation  Json?             // Stores answers provided by employee
+  managerEvaluation Json?           // Stores answers provided by manager
+  rating          Decimal?          @db.Decimal(3, 2) // Calculated final rating 1-5
+  comments        String?           // Overall manager comments
+  
+  // Workflow tracking
+  reviewerId      String?           // ID of the User (Manager) who will submit or submitted it
+  dueDate         DateTime?         @db.Date
+  selfEvaluatedAt DateTime?
+  managerEvaluatedAt DateTime?
+  lastReminderSentAt DateTime?
   
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
   @@index([employeeId])
+  @@index([templateId])
+  @@index([status])
 }
 
 // ------------------------------------------------------
@@ -698,3 +775,173 @@ model FlightTicket {
 
   @@index([employeeId])
 }
+
+model JobVacancy {
+  id                String            @id @default(uuid())
+  companyId         String
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  title             String
+  department        String?
+  location          String?
+  employmentType    String?
+  
+  description       String            @db.Text
+  requirements      String            @db.Text
+  skills            String            @db.Text
+  
+  isActive          Boolean           @default(true)
+  closingDate       DateTime?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([companyId])
+  @@index([isActive])
+}
+
+// ------------------------------------------------------
+// Phase 5: Advanced Reporting Module
+// ------------------------------------------------------
+
+model ReportTemplate {
+  id              String            @id @default(uuid())
+  companyId       String
+  company         Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  module          String            // e.g., 'ATTENDANCE', 'PAYROLL', 'EMPLOYEES'
+  
+  configuration   Json              // Stores columns, filters, chart configs
+  isPublic        Boolean           @default(false)
+  
+  createdBy       String?
+  user            User?             @relation("CreatedReports", fields: [createdBy], references: [id], onDelete: SetNull)
+  
+  schedules       ReportSchedule[]
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([companyId])
+}
+
+model ReportSchedule {
+  id              String            @id @default(uuid())
+  templateId      String
+  template        ReportTemplate    @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  
+  userId          String?
+  user            User?             @relation("ScheduledReports", fields: [userId], references: [id], onDelete: SetNull)
+  
+  cronExpression  String
+  emailRecipients Json              // Array of strings (emails)
+  format          String            @default("PDF") // PDF, EXCEL, CSV
+  
+  lastRunAt       DateTime?
+  nextRunAt       DateTime?
+  status          String            @default("ACTIVE") // ACTIVE, PAUSED
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([templateId])
+}
+
+// ==========================================
+// SAAS PLATFORM & SUBSCRIPTION BILLING MODELS
+// ==========================================
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELED
+  EXPIRED
+}
+
+enum PlanTier {
+  STARTER
+  GROWTH
+  ENTERPRISE
+}
+
+enum BillingCycle {
+  MONTHLY
+  ANNUAL
+}
+
+model Plan {
+  id              String         @id @default(uuid())
+  code            PlanTier       @unique
+  nameEn          String
+  nameAr          String?
+  priceMonthly    Decimal        @db.Decimal(10, 2)
+  priceAnnual     Decimal        @db.Decimal(10, 2)
+  pricePerEmp     Decimal        @default(0.00) @db.Decimal(10, 2)
+  maxEmployees    Int            @default(20)
+  maxStorageMb    Int            @default(1024)
+  allowedModules  String[]       // ['CORE', 'PAYROLL', 'WPS', 'DEVICES', 'RECRUITMENT', 'AI']
+  
+  subscriptions   Subscription[]
+  createdAt       DateTime       @default(now())
+}
+
+model Subscription {
+  id                    String             @id @default(uuid())
+  companyId             String             @unique
+  company               Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  planId                String
+  plan                  Plan               @relation(fields: [planId], references: [id])
+  
+  status                SubscriptionStatus @default(TRIALING)
+  cycle                 BillingCycle       @default(MONTHLY)
+  
+  currentPeriodStart    DateTime           @default(now())
+  currentPeriodEnd      DateTime
+  trialEndsAt           DateTime?
+  cancelAtPeriodEnd     Boolean            @default(false)
+  
+  // Payment Gateway Reference
+  paymentGateway        String?            // 'STRIPE', 'SKIP_CASH', 'QPAY', 'MANUAL_INVOICE'
+  customerGatewayId     String?
+  subscriptionGatewayId String?
+  
+  invoices              Invoice[]
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  @@index([companyId])
+  @@index([planId])
+  @@index([status])
+}
+
+model Invoice {
+  id              String        @id @default(uuid())
+  subscriptionId  String
+  subscription    Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoiceNumber   String        @unique
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @default("QAR")
+  status          String        @default("PENDING") // 'PAID', 'PENDING', 'FAILED'
+  pdfUrl          String?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+
+  @@index([subscriptionId])
+  @@index([invoiceNumber])
+}
+
+model SuperAdmin {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("SUPER_ADMIN")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+

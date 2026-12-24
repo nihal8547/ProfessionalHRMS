@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { WpsService } from '../services/wps.service';
 import { PayrollStatus } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../middlewares/error.middleware';
 
 export class PayrollController {
   public static async getMonthlyPayrolls(req: Request, res: Response, next: NextFunction) {
@@ -113,6 +115,36 @@ export class PayrollController {
       const status = req.body.status as PayrollStatus;
       const payroll = await WpsService.updatePayrollStatus(companyId, req.params.id, status);
       res.status(200).json({ success: true, data: payroll });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async generateSif(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const { month } = req.body;
+      if (!month) {
+        throw new AppError('Month parameter (YYYY-MM) is required', 400);
+      }
+      const [yearStr, monthStr] = month.split('-');
+      const y = parseInt(yearStr, 10);
+      const m = parseInt(monthStr, 10);
+
+      let batch = await prisma.payrollBatch.findFirst({
+        where: { companyId, month: m, year: y }
+      });
+
+      if (!batch) {
+        batch = await WpsService.lockPayroll(companyId, m, y);
+      }
+
+      const { sifContent, fileName } = await WpsService.generateSifFile(companyId, batch.id);
+
+      res.status(200).json({
+        success: true,
+        data: { sifContent, fileName, batchId: batch.id }
+      });
     } catch (error) {
       next(error);
     }

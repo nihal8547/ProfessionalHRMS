@@ -6,27 +6,30 @@ import { AppError } from '../middlewares/error.middleware';
 
 export class ApprovalService {
   public static async getPendingApprovals(companyId: string) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
+    const empFilter = isSuper ? {} : { companyId };
+
     // 1. Get Leave Requests
     const leaves = await prisma.leaveRequest.findMany({
-      where: { employee: { companyId }, status: 'PENDING' },
+      where: { employee: empFilter, status: 'PENDING' },
       include: { employee: { select: { firstName: true, lastName: true, empCode: true, department: true } } }
     });
 
     // 2. Get Loan Requests
     const loans = await prisma.employeeLoan.findMany({
-      where: { employee: { companyId }, status: 'PENDING_APPROVAL' },
+      where: { employee: empFilter, status: 'PENDING_APPROVAL' },
       include: { employee: { select: { firstName: true, lastName: true, empCode: true, department: true } } }
     });
 
     // 3. Get Expense Claims
     const expenses = await (prisma as any).expenseClaim.findMany({
-      where: { employee: { companyId }, status: 'PENDING_APPROVAL' },
+      where: { employee: empFilter, status: 'PENDING_APPROVAL' },
       include: { employee: { select: { firstName: true, lastName: true, empCode: true, department: true } } }
     });
 
     // 4. Get Overtime Requests
     const overtimes = await prisma.overtimeRecord.findMany({
-      where: { employee: { companyId }, status: 'PENDING' },
+      where: { employee: empFilter, status: 'PENDING' },
       include: { employee: { select: { firstName: true, lastName: true, empCode: true, department: true } } }
     });
 

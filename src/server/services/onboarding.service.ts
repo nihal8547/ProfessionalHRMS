@@ -5,26 +5,55 @@ import { AppError } from '../middlewares/error.middleware';
 
 
 export class OnboardingService {
+  private static normalizeExpectedSalary(val: any): number | null | undefined {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    const num = Number(val);
+    return Number.isNaN(num) ? null : num;
+  }
+
   public static async createCandidate(companyId: string, data: any) {
-    const candidate = await prisma.candidate.create({
-      data: {
-        companyId,
-        firstName: data.firstName,
-        lastName: data.lastName,
-        email: data.email,
-        phone: data.phone,
-        passportNumber: data.passportNumber,
-        nationality: data.nationality,
-        appliedPosition: data.appliedPosition,
-        expectedSalary: data.expectedSalary,
+    const status: CandidateStatus = data.status || 'APPLIED';
+    const expectedSalary = this.normalizeExpectedSalary(data.expectedSalary);
+
+    return prisma.$transaction(async (tx) => {
+      const candidate = await tx.candidate.create({
+        data: {
+          companyId,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          email: data.email,
+          phone: data.phone || null,
+          passportNumber: data.passportNumber || null,
+          nationality: data.nationality || null,
+          appliedPosition: data.appliedPosition,
+          expectedSalary: expectedSalary ?? null,
+          status,
+          cvUrl: data.cvUrl || null,
+          cvFileName: data.cvFileName || null,
+          experienceYears: data.experienceYears || null,
+          education: data.education || null,
+          skills: data.skills || null,
+          currentLocation: data.currentLocation || null,
+          noticePeriod: data.noticePeriod || null,
+          cvSummary: data.cvSummary || null,
+        }
+      });
+
+      if (status === 'HIRED') {
+        await tx.onboardingChecklist.create({
+          data: { candidateId: candidate.id }
+        });
       }
+
+      return candidate;
     });
-    return candidate;
   }
 
   public static async getCandidates(companyId: string) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     return prisma.candidate.findMany({
-      where: { companyId },
+      where: isSuper ? {} : { companyId },
       include: {
         onboarding: true
       },
@@ -33,8 +62,9 @@ export class OnboardingService {
   }
 
   public static async getCandidateDetails(companyId: string, candidateId: string) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     const candidate = await prisma.candidate.findFirst({
-      where: { id: candidateId, companyId },
+      where: isSuper ? { id: candidateId } : { id: candidateId, companyId },
       include: { onboarding: true }
     });
     if (!candidate) throw new AppError('Candidate not found', 404);
@@ -42,20 +72,42 @@ export class OnboardingService {
   }
 
   public static async updateCandidate(companyId: string, candidateId: string, data: any) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     const candidate = await prisma.candidate.findFirst({
-      where: { id: candidateId, companyId }
+      where: isSuper ? { id: candidateId } : { id: candidateId, companyId }
     });
     if (!candidate) throw new AppError('Candidate not found', 404);
 
-    return prisma.candidate.update({
-      where: { id: candidateId },
-      data
+    const updatePayload: any = { ...data };
+    if ('expectedSalary' in updatePayload) {
+      updatePayload.expectedSalary = this.normalizeExpectedSalary(updatePayload.expectedSalary);
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.candidate.update({
+        where: { id: candidateId },
+        data: updatePayload
+      });
+
+      if (updatePayload.status === 'HIRED') {
+        const existingChecklist = await tx.onboardingChecklist.findUnique({
+          where: { candidateId }
+        });
+        if (!existingChecklist) {
+          await tx.onboardingChecklist.create({
+            data: { candidateId }
+          });
+        }
+      }
+
+      return updated;
     });
   }
 
   public static async deleteCandidate(companyId: string, candidateId: string) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     const candidate = await prisma.candidate.findFirst({
-      where: { id: candidateId, companyId }
+      where: isSuper ? { id: candidateId } : { id: candidateId, companyId }
     });
     if (!candidate) throw new AppError('Candidate not found', 404);
 
@@ -65,7 +117,10 @@ export class OnboardingService {
   }
 
   public static async updateStatus(companyId: string, id: string, status: CandidateStatus) {
-    const candidate = await prisma.candidate.findFirst({ where: { id, companyId } });
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
+    const candidate = await prisma.candidate.findFirst({
+      where: isSuper ? { id } : { id, companyId }
+    });
     if (!candidate) {
       throw new AppError('Candidate not found', 404);
     }

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 import { format, addDays, parseISO } from 'date-fns';
 
 interface Employee {
@@ -33,6 +34,37 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
     isOutdoor: editData?.isOutdoor || false,
   });
 
+  useEffect(() => {
+    if (editData) {
+      setFormData({
+        name: editData.name || '',
+        startTime: editData.startTime || '',
+        endTime: editData.endTime || '',
+        isSplitShift: !!editData.splitStartTime,
+        splitStartTime: editData.splitStartTime || '',
+        splitEndTime: editData.splitEndTime || '',
+        colorCode: editData.colorCode || '#3b82f6',
+        isRamadan: Boolean(editData.isRamadan),
+        isOutdoor: Boolean(editData.isOutdoor),
+      });
+    } else {
+      setFormData({
+        name: '',
+        startTime: '',
+        endTime: '',
+        isSplitShift: false,
+        splitStartTime: '',
+        splitEndTime: '',
+        colorCode: '#3b82f6',
+        isRamadan: false,
+        isOutdoor: false,
+      });
+      setSelectedEmployees([]);
+      setAssignStartDate('');
+      setAssignEndDate('');
+    }
+  }, [editData, isOpen]);
+
   // Assignment states (Only used in create mode)
   const [assignStartDate, setAssignStartDate] = useState('');
   const [assignEndDate, setAssignEndDate] = useState('');
@@ -58,7 +90,11 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
     e.preventDefault();
     
     if (!editData && (selectedEmployees.length === 0 || !assignStartDate || !assignEndDate)) {
-      alert("Please select at least one employee and specify a date range.");
+      toast({
+        title: 'Validation Warning',
+        description: 'Please select at least one employee and specify an assignment date range.',
+        type: 'info'
+      });
       return;
     }
 
@@ -77,6 +113,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
 
       if (editData) {
         await api.put(`/shifts/${editData.id}`, payload);
+        toast({ title: 'Success', description: 'Shift updated successfully', type: 'success' });
       } else {
         const { data: newShift } = await api.post('/shifts', payload);
 
@@ -100,29 +137,34 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
         if (assignments.length > 0) {
           await api.post('/schedules/bulk-assign', { assignments });
         }
+        toast({ title: 'Success', description: 'Shift created and assigned successfully', type: 'success' });
       }
 
       onSuccess();
       onClose();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving shift:', error);
-      alert('Failed to save shift.');
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to save shift.',
+        type: 'error'
+      });
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className={`bg-card w-full ${editData ? 'max-w-lg' : 'max-w-4xl'} rounded-xl border border-border shadow-lg flex flex-col max-h-[90vh]`}>
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-xl font-semibold">{editData ? 'Edit Shift Profile' : 'Create & Assign Shift'}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className={`bg-card w-full ${editData ? 'max-w-lg' : 'max-w-4xl'} rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden`}>
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">{editData ? 'Edit Shift Profile' : 'Create & Assign Shift'}</h2>
+          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className={`overflow-y-auto p-6 flex flex-col md:flex-row gap-6`}>
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 flex flex-col md:flex-row gap-4 sm:gap-6 flex-1">
           
           {/* LEFT COLUMN: Shift Configuration */}
           <div className="flex-1 space-y-4">
@@ -140,7 +182,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1">Start Time</label>
                 <input
@@ -149,7 +191,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                   required
                   value={formData.startTime}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
+                  className="w-full border rounded-xl p-2.5 min-h-[44px] text-base sm:text-sm bg-background text-foreground"
                 />
               </div>
               <div>
@@ -160,7 +202,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                   required
                   value={formData.endTime}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
+                  className="w-full border rounded-xl p-2.5 min-h-[44px] text-base sm:text-sm bg-background text-foreground"
                 />
               </div>
             </div>
@@ -311,18 +353,18 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
           </div>
           )}
         </form>
-        <div className="px-6 py-4 border-t border-border bg-muted/30 flex justify-end">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-border bg-muted/30 flex items-center justify-end gap-2.5">
           <button 
             type="button" 
             onClick={onClose} 
-            className="px-4 py-2 border rounded-lg text-sm mr-2 hover:bg-muted"
+            className="px-4 py-2.5 min-h-[44px] border rounded-xl text-xs sm:text-sm font-semibold hover:bg-muted"
           >
             Cancel
           </button>
           <button 
             onClick={handleSubmit} 
             disabled={isSaving} 
-            className="px-6 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-70"
+            className="px-6 py-2.5 min-h-[44px] bg-primary text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold hover:bg-primary/90 disabled:opacity-70 shadow-sm"
           >
             {isSaving ? 'Saving...' : editData ? 'Save Changes' : 'Create & Assign'}
           </button>

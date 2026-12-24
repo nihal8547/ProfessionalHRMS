@@ -33,6 +33,16 @@ export class EmployeeController {
     }
   }
 
+  public static async publicRegisterEmployee(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { companyId } = req.params;
+      const employee = await EmployeeService.createEmployee(companyId, req.body);
+      res.status(201).json({ success: true, data: employee });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   public static async getEmployeeById(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
@@ -86,6 +96,16 @@ export class EmployeeController {
 
       // Return a flat `documents` array so all consumers use the same path: res.data.data.documents
       res.status(200).json({ success: true, data: { documents: result } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async deleteEmployee(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      await EmployeeService.deleteEmployee(companyId, req.params.id);
+      res.status(200).json({ success: true, message: 'Employee deleted successfully' });
     } catch (error) {
       next(error);
     }

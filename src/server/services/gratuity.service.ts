@@ -1,9 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient, EmployeeStatus } from '@prisma/client';
-import { differenceInDays } from 'date-fns';
+import { differenceInDays, differenceInYears, differenceInMonths } from 'date-fns';
 import { AppError } from '../middlewares/error.middleware';
-
-
 
 export class GratuityService {
   /**
@@ -46,6 +44,12 @@ export class GratuityService {
 
     const basicSalary = Number(employee.basicSalary);
     const dailyBasicWage = basicSalary / 30;
+    const serviceDays = differenceInDays(lastDate, joinDate);
+
+    const years = differenceInYears(lastDate, joinDate);
+    const months = differenceInMonths(lastDate, joinDate) % 12;
+    const remainingDays = serviceDays - Math.floor(years * 365.25) - Math.floor(months * 30.44);
+    const durationText = `${years} Years, ${months} Months, ${remainingDays > 0 ? remainingDays : 0} Days`;
 
     const gratuityAmount = this.calculateGratuity(basicSalary, joinDate, lastDate);
     const leaveEncashment = Number((unusedLeaveDays * dailyBasicWage).toFixed(2));
@@ -59,8 +63,16 @@ export class GratuityService {
       lastName: employee.lastName,
       joinDate,
       lastWorkingDate: lastDate,
-      serviceDays: differenceInDays(lastDate, joinDate),
+      serviceDays,
+      totalDays: serviceDays,
+      durationText,
+      isEligible: serviceDays >= 365,
       basicSalary,
+      dailyBasicWage: Number(dailyBasicWage.toFixed(2)),
+      gratuityAmount,
+      leaveEncashment,
+      noticePeriodPay: Number(noticePeriodPay),
+      pendingDeductions: Number(deductions),
       breakdown: {
         gratuityAmount,
         leaveEncashment,

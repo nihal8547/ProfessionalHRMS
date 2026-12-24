@@ -66,7 +66,7 @@ export default function DeviceSettings() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto p-6">
+    <div className="space-y-6 max-w-5xl p-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center">
@@ -120,8 +120,87 @@ export default function DeviceSettings() {
         </div>
       </div>
 
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
-        <table className="w-full">
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+        {/* Mobile Device Cards */}
+        <div className="sm:hidden divide-y divide-border">
+          {devices.map((device: any) => (
+            <div key={device.id} className="p-3.5 space-y-2.5 bg-card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-foreground text-xs">{device.name}</div>
+                  <div className="text-[11px] text-muted-foreground">{device.brand} • {device.location}</div>
+                </div>
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  device.status === 'ONLINE' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' :
+                  device.status === 'OFFLINE' ? 'bg-muted text-muted-foreground' :
+                  device.status === 'SYNCING' ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20' :
+                  'bg-rose-500/10 text-rose-600 border border-rose-500/20'
+                }`}>
+                  {device.status}
+                </span>
+              </div>
+
+              <div className="text-[11px] p-2 rounded-lg bg-muted/40 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Mode:</span>
+                  <span className="font-medium text-foreground">
+                    {device.connectionType === 'DIRECT_TCP_IP' ? 'Direct TCP/IP' : 'ADMS Push'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between font-mono">
+                  <span className="text-muted-foreground">Address/SN:</span>
+                  <span className="text-foreground">{device.connectionType === 'DIRECT_TCP_IP' ? `${device.ipAddress}:${device.port}` : device.serialNumber}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Last Sync:</span>
+                  <span className="text-foreground">{device.lastSyncAt ? format(new Date(device.lastSyncAt), 'dd MMM HH:mm') : 'Never'}</span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-1.5 pt-1">
+                <button 
+                  onClick={() => setShowStream(device.id)}
+                  className="text-xs font-semibold text-primary px-2.5 py-1 bg-primary/10 rounded-lg border border-primary/20"
+                >
+                  Stream
+                </button>
+                {device.connectionType === 'DIRECT_TCP_IP' && (
+                  <>
+                    <button 
+                      onClick={() => handleTestConnection(device.id)}
+                      disabled={testingId === device.id}
+                      className="text-xs font-semibold text-amber-600 px-2.5 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20 disabled:opacity-50"
+                    >
+                      {testingId === device.id ? 'Testing...' : 'Test'}
+                    </button>
+                    <button 
+                      onClick={() => handleSyncLogs(device.id)}
+                      disabled={syncingId === device.id}
+                      className="text-xs font-semibold text-emerald-600 px-2.5 py-1 bg-emerald-500/10 rounded-lg border border-emerald-500/20 disabled:opacity-50"
+                    >
+                      {syncingId === device.id ? 'Syncing...' : 'Sync'}
+                    </button>
+                  </>
+                )}
+                <button 
+                  onClick={() => handleDelete(device.id)}
+                  className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg border border-border"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+          {devices.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-xs">
+              No biometric devices configured yet.
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <table className="w-full min-w-[650px]">
           <thead className="bg-muted/50 border-b border-border">
             <tr>
               <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Device</th>
@@ -208,6 +287,7 @@ export default function DeviceSettings() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       <AddDeviceModal 

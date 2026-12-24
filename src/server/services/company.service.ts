@@ -6,6 +6,31 @@ import { AppError } from '../middlewares/error.middleware';
 
 export class CompanyService {
   public static async getSettings(companyId: string) {
+    if (!companyId || companyId === 'PLATFORM_SUPER_ADMIN') {
+      return {
+        id: 'PLATFORM_SUPER_ADMIN',
+        nameEn: 'Webbea SaaS Platform',
+        nameAr: 'منصة ويبيا السحابية',
+        companyNameEn: 'Webbea SaaS Platform',
+        companyNameAr: 'منصة ويبيا السحابية',
+        crNumber: '000000',
+        crExpiry: '2030-12-31',
+        computerCardNumber: '000000',
+        computerCardExpiry: '2030-12-31',
+        molEmployerId: 'MOL-WEBBEA',
+        corporateBankName: 'Qatar National Bank (QNB)',
+        corporateIban: 'QA00QNBA000000000000000000000',
+        documentHeader: '',
+        documentFooter: '',
+        logoUrl: '',
+        standardWorkingHours: 8,
+        ramadanModeActive: false,
+        summerBanActive: true,
+        standardOtMultiplier: 1.25,
+        holidayOtMultiplier: 1.50,
+      };
+    }
+
     const company = await prisma.company.findUnique({
       where: { id: companyId }
     });
@@ -23,6 +48,7 @@ export class CompanyService {
       corporateIban: company.bankIban || '',
       documentHeader: company.documentHeader || '',
       documentFooter: company.documentFooter || '',
+      logoUrl: (company as any).logoUrl || '',
       standardWorkingHours: 8,
       ramadanModeActive: false,
       summerBanActive: true,
@@ -32,6 +58,10 @@ export class CompanyService {
   }
 
   public static async updateSettings(companyId: string, data: any) {
+    if (!companyId || companyId === 'PLATFORM_SUPER_ADMIN') {
+      return this.getSettings('PLATFORM_SUPER_ADMIN');
+    }
+
     const updateData: any = {};
     
     // Map fields
@@ -46,6 +76,7 @@ export class CompanyService {
     if (data.corporateIban !== undefined) updateData.bankIban = data.corporateIban || null;
     if (data.documentHeader !== undefined) updateData.documentHeader = data.documentHeader || null;
     if (data.documentFooter !== undefined) updateData.documentFooter = data.documentFooter || null;
+    if (data.logoUrl !== undefined) updateData.logoUrl = data.logoUrl || null;
 
     const company = await prisma.company.update({
       where: { id: companyId },
@@ -55,8 +86,9 @@ export class CompanyService {
   }
 
   public static async getDocuments(companyId: string) {
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     const documents = await prisma.companyDocument.findMany({
-      where: { companyId },
+      where: isSuper ? {} : { companyId },
       orderBy: { createdAt: 'desc' }
     });
     return documents;

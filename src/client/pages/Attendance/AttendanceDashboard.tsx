@@ -23,48 +23,27 @@ export default function AttendanceDashboard() {
   const [isRamadanActive, setIsRamadanActive] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(1);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["attendance", selectedDate, isRamadanActive],
+    queryKey: ["attendance", selectedDate, isRamadanActive, page, searchTerm],
     queryFn: async () => {
       const res = await api.get("/attendance/daily", {
-        params: { date: selectedDate, isRamadan: isRamadanActive },
+        params: {
+          date: selectedDate,
+          isRamadan: isRamadanActive,
+          page,
+          limit: 50,
+          search: searchTerm || undefined,
+        },
       });
       return res.data.data;
     },
   });
 
   const attendanceData = data?.records || [];
-
-  const metrics = useMemo(() => {
-    let onTime = 0,
-      late = 0,
-      absent = 0,
-      overtimeHours = 0;
-
-    attendanceData.forEach((rec: any) => {
-      const checkInHour = rec.checkIn ? new Date(rec.checkIn).getHours() : 0;
-      const checkInMinute = rec.checkIn ? new Date(rec.checkIn).getMinutes() : 0;
-      const isLate = rec.checkIn && (checkInHour > 8 || (checkInHour === 8 && checkInMinute > 15));
-
-      if (!rec.checkIn) absent++;
-      else if (isLate) late++;
-      else onTime++;
-
-      overtimeHours += Number(rec.overtimeHours) || 0;
-    });
-
-    return { onTime, late, absent, overtimeHours };
-  }, [attendanceData]);
-
-  const filteredData = attendanceData.filter(
-    (row: any) => {
-      const empName = `${row.employee?.firstName || ''} ${row.employee?.lastName || ''}`.toLowerCase();
-      const empCode = (row.employee?.empCode || '').toLowerCase();
-      const search = searchTerm.toLowerCase();
-      return empName.includes(search) || empCode.includes(search);
-    }
-  );
+  const metrics = data?.metrics || { onTime: 0, late: 0, absent: 0, overtimeHours: 0 };
+  const pagination = data?.pagination || { total: 0, page: 1, limit: 50, totalPages: 1 };
 
   const columns = [
     {
@@ -153,54 +132,54 @@ export default function AttendanceDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
             Attendance & Shifts
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
             Manage daily logs and track exact working hours.
           </p>
         </div>
 
-        <div className="flex flex-wrap space-x-3 items-center">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
           {/* Ramadan Toggle */}
-          <div className="flex items-center space-x-2 bg-card border border-border px-3 py-1.5 rounded-md shadow-sm">
+          <div className="flex items-center space-x-2 bg-card border border-border px-2.5 py-1.5 rounded-lg shadow-xs text-xs">
             <Moon
-              className={`h-4 w-4 ${isRamadanActive ? "text-primary" : "text-muted-foreground"}`}
+              className={`h-3.5 w-3.5 ${isRamadanActive ? "text-primary" : "text-muted-foreground"}`}
             />
-            <label className="text-sm font-medium cursor-pointer flex items-center">
-              <span className="mr-2">Ramadan Mode</span>
-              <div className="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+            <label className="font-medium cursor-pointer flex items-center">
+              <span className="mr-1.5">Ramadan</span>
+              <div className="relative inline-block w-8 align-middle select-none transition duration-200 ease-in">
                 <input
                   type="checkbox"
                   checked={isRamadanActive}
                   onChange={(e) => setIsRamadanActive(e.target.checked)}
-                  className="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer border-gray-300 checked:right-0 checked:border-primary transition-all"
+                  className="toggle-checkbox absolute block w-4 h-4 rounded-full bg-white border-2 appearance-none cursor-pointer border-gray-300 checked:right-0 checked:border-primary transition-all"
                   style={{ right: isRamadanActive ? "0" : "50%" }}
                 />
                 <div
-                  className={`toggle-label block overflow-hidden h-5 rounded-full ${isRamadanActive ? "bg-primary/50" : "bg-gray-300"}`}
+                  className={`toggle-label block overflow-hidden h-4 rounded-full ${isRamadanActive ? "bg-primary/50" : "bg-muted"}`}
                 ></div>
               </div>
             </label>
           </div>
 
-          <div className="flex items-center bg-card border border-border px-3 py-1.5 rounded-md shadow-sm">
-            <CalendarIcon className="h-4 w-4 mr-2 text-muted-foreground" />
+          <div className="flex items-center bg-card border border-border px-2.5 py-1.5 rounded-lg shadow-xs text-xs">
+            <CalendarIcon className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             <input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-sm font-medium focus:outline-none"
+              className="bg-transparent text-xs font-medium focus:outline-none"
             />
           </div>
 
           <button
             onClick={() => setIsSyncModalOpen(true)}
-            className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors shadow-sm font-medium"
+            className="flex items-center px-3 py-1.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors shadow-xs text-xs font-semibold"
           >
-            <HardDriveDownload className="h-4 w-4 mr-2" />
+            <HardDriveDownload className="h-3.5 w-3.5 mr-1.5" />
             Sync Device
           </button>
         </div>
@@ -235,11 +214,18 @@ export default function AttendanceDashboard() {
       </div>
 
       <DataTable
-        data={filteredData}
+        data={attendanceData}
         columns={columns}
         isLoading={isLoading}
         searchPlaceholder="Filter by Employee or Code..."
-        onSearch={setSearchTerm}
+        onSearch={(term) => {
+          setSearchTerm(term);
+          setPage(1);
+        }}
+        serverSide={true}
+        totalRecords={pagination.total}
+        currentPage={pagination.page}
+        onPageChange={setPage}
         emptyMessage={`No attendance records found for ${selectedDate}. Check your filter or click 'Sync Device'.`}
       />
 

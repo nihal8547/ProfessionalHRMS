@@ -4,67 +4,87 @@
  
 @layer base {
   :root {
-    --background: 210 40% 98%; /* Slate-50 ish */
-    --foreground: 222.2 84% 4.9%;
+    --app-canvas: 0 0% 94%;          /* #F0F0F0 outer page canvas */
+    --app-surface: 0 0% 100%;        /* #FFFFFF main rounded shell */
+    --sidebar-bg: 240 6% 97%;        /* #F7F7F8 light grey sidebar */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --background: 0 0% 100%;         /* #FFFFFF */
+    --foreground: 0 0% 7%;           /* #111111 */
+
+    --card: 0 0% 100%;               /* #FFFFFF */
+    --card-foreground: 0 0% 7%;      /* #111111 */
  
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 0 0% 7%;
  
-    /* Emerald-600 */
-    --primary: 160 84% 39%;
+    /* Primary near-black (#1F1F1F) for primary buttons */
+    --primary: 0 0% 12%;
     --primary-foreground: 0 0% 100%;
+
+    /* Brand & Accent Tokens */
+    --brand-orange: 32 93% 54%;      /* #F7931E */
+    --accent-blue: 217 91% 60%;      /* #3B82F6 */
+    --accent-magenta: 330 81% 60%;   /* #EC4899 */
+    --accent-indigo: 243 75% 59%;    /* #4F46E5 */
+    --accent-green: 160 84% 39%;     /* #10B981 */
  
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 0 0% 12%;
  
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 46%;  /* #6B7280 */
  
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 0 0% 12%;
  
-    /* Rose-600 */
-    --destructive: 349 89% 60%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 160 84% 39%;
+    --border: 0 0% 93%;              /* #EEEEEE */
+    --input: 0 0% 90%;               /* #E5E5E5 */
+    --ring: 32 93% 54%;              /* #F7931E focus ring */
  
-    --radius: 0.5rem;
+    --radius: 0.75rem;               /* 12px cards */
   }
  
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --app-canvas: 240 10% 4%;        /* #09090B */
+    --app-surface: 240 7% 8%;        /* #131316 */
+    --sidebar-bg: 240 6% 10%;        /* #18181B */
+
+    --background: 240 7% 8%;
+    --foreground: 0 0% 96%;
  
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
+    --card: 240 6% 10%;
+    --card-foreground: 0 0% 96%;
  
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 240 6% 10%;
+    --popover-foreground: 0 0% 96%;
  
-    --primary: 160 84% 39%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 0 0% 96%;
+    --primary-foreground: 0 0% 9%;
+
+    --brand-orange: 32 93% 56%;
+    --accent-blue: 217 91% 65%;
+    --accent-magenta: 330 81% 65%;
+    --accent-indigo: 243 75% 67%;
+    --accent-green: 160 84% 45%;
  
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 240 4% 16%;
+    --secondary-foreground: 0 0% 96%;
  
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%;
  
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 96%;
  
-    --destructive: 349 89% 60%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 63% 38%;
+    --destructive-foreground: 0 0% 98%;
  
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 160 84% 39%;
+    --border: 240 4% 18%;
+    --input: 240 4% 20%;
+    --ring: 32 93% 56%;
   }
 }
  
@@ -78,14 +98,20 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.011em;
   }
 }
 
 @layer utilities {
-  /* Custom Webkit Scrollbar */
+  /* Minimal hairline border */
+  .border-hairline {
+    border-width: 0.5px;
+  }
+
+  /* Custom Minimalist Scrollbar */
   .scrollbar-custom::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 4px;
+    height: 4px;
   }
   
   .scrollbar-custom::-webkit-scrollbar-track {
@@ -93,24 +119,24 @@
   }
   
   .scrollbar-custom::-webkit-scrollbar-thumb {
-    background: #e2e8f0; /* slate-200 */
-    border-radius: 10px;
+    background: #e4e4e7;
+    border-radius: 9999px;
   }
   
   .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-    background: #cbd5e1; /* slate-300 */
+    background: #d4d4d8;
   }
 
   /* Dark mode scrollbar */
   .dark .scrollbar-custom::-webkit-scrollbar-thumb {
-    background: #1e293b; /* slate-800 */
+    background: #27272a;
   }
 
   .dark .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-    background: #334155; /* slate-700 */
+    background: #3f3f46;
   }
   
-  /* Hide scrollbar entirely for super clean look but keep functionality */
+  /* Hide scrollbar */
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
@@ -119,3 +145,130 @@
     scrollbar-width: none;
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 12mm;
+  }
+
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+    height: auto !important;
+    min-height: 100% !important;
+    overflow: visible !important;
+  }
+
+  /* 1. Never print buttons, inputs, selects, navbars, sidebars, or headers */
+  button,
+  input,
+  select,
+  textarea,
+  aside,
+  header,
+  nav,
+  .print\:hidden,
+  .no-print {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* 2. When a payslip modal is active, hide #root completely to guarantee 0 background pages */
+  body.print-payslip-active > #root {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* 3. True A4 document sheet formatting */
+  .print-document-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  /* 4. Avoid breaking table rows across pages */
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  tfoot {
+    display: table-footer-group;
+  }
+}
+
+/* ========================================================
+   Mobile Optimization Utilities (Standard Enterprise HRMS)
+   ======================================================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+@supports (padding: env(safe-area-inset-bottom)) {
+  .safe-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 640px) {
+  /* Prevent auto-zoom on iOS inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="tel"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Hide scrollbars for touch-friendly horizontal tab navigation */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Ensure smooth touch manipulation and prevent double-tap delay */
+button, a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+/* Prevent accidental horizontal overflow on mobile body */
+body {
+  overflow-x: hidden;
+  position: relative;
+  width: 100%;
+}
+
+

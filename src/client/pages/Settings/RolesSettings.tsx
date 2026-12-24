@@ -4,7 +4,7 @@ import api from '@/lib/api';
 import { useToast } from '@/hooks/useToast';
 
 type Permission = 'read' | 'write' | 'delete' | 'approve';
-type Module = 'dashboard' | 'employees' | 'recruitment' | 'attendance' | 'overtime' | 'payroll' | 'leaves' | 'settings' | 'approvals' | 'loans' | 'expenses' | 'settlements' | 'documents' | 'letters' | 'compliance' | 'performance' | 'offboarding';
+type Module = 'dashboard' | 'employees' | 'recruitment' | 'attendance' | 'overtime' | 'payroll' | 'leaves' | 'settings' | 'approvals' | 'loans' | 'expenses' | 'settlements' | 'documents' | 'letters' | 'compliance' | 'performance' | 'offboarding' | 'reports';
 
 interface Role {
   id: string;
@@ -29,6 +29,7 @@ const MODULES = [
   { id: 'expenses', label: 'Expenses & Claims' },
   { id: 'settlements', label: 'Final Settlements' },
   { id: 'offboarding', label: 'Offboarding & Tickets' },
+  { id: 'reports', label: 'Reports & Analytics' },
   { id: 'documents', label: 'Company Documents' },
   { id: 'letters', label: 'Letters & NOCs' },
   { id: 'compliance', label: 'Compliance & Expiry' },
@@ -67,7 +68,7 @@ export default function RolesSettings() {
   const fetchEmployees = async () => {
     try {
       // Assuming GET /employees returns employees with their userId embedded or we can link them
-      const { data } = await api.get('/employees');
+      const { data } = await api.get('/employees?limit=1000');
       setEmployees(data.data || []);
     } catch (error) {
       console.error('Failed to fetch employees:', error);
@@ -89,8 +90,8 @@ export default function RolesSettings() {
 
   const handleEditRole = (role: Role) => {
     setSelectedRole(role);
-    setRoleName(role.name);
-    setRoleDescription(role.description);
+    setRoleName(role.name || '');
+    setRoleDescription(role.description || '');
     setPermissions(role.permissions || {});
     setView('edit');
   };
@@ -193,66 +194,121 @@ export default function RolesSettings() {
 
       {view === 'list' && (
         <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
-              <tr>
-                <th className="px-6 py-4 font-semibold">Role Name</th>
-                <th className="px-6 py-4 font-semibold">Description</th>
-                <th className="px-6 py-4 font-semibold text-center">Assigned Users</th>
-                <th className="px-6 py-4 font-semibold text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {roles.map((role) => (
-                <tr key={role.id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center">
-                      <span className="font-medium text-foreground">{role.name}</span>
-                      {role.isSystem && (
-                        <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold tracking-wide dark:bg-blue-900/30 dark:text-blue-400">
-                          SYSTEM
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-muted-foreground">{role.description}</td>
-                  <td className="px-6 py-4 text-center">
-                    <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-muted text-foreground font-medium">
-                      <Users className="h-3 w-3 mr-1.5" />
-                      {role.userCount}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex justify-end space-x-2">
-                      <button 
-                        onClick={() => handleAssignRole(role)}
-                        className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                        title="Assign Users"
-                      >
-                        <UserPlus className="h-4 w-4" />
-                      </button>
-                      <button 
-                        onClick={() => handleEditRole(role)}
-                        className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                        title="Edit Role"
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </button>
-                      {!role.isSystem && (
-                        <button 
-                          onClick={() => setRoleToDelete(role.id)}
-                          className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
-                          title="Delete Role"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-                  </td>
+          {/* Mobile Role Card View */}
+          <div className="sm:hidden divide-y divide-border">
+            {roles.map((role) => (
+              <div key={role.id} className="p-3.5 space-y-2 bg-card">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-foreground text-xs">{role.name}</span>
+                    {role.isSystem && (
+                      <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 text-[9px] font-bold tracking-wide dark:bg-blue-900/30 dark:text-blue-400">
+                        SYSTEM
+                      </span>
+                    )}
+                  </div>
+                  <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-foreground text-[11px] font-medium">
+                    <Users className="h-3 w-3 mr-1" />
+                    {role.userCount} users
+                  </div>
+                </div>
+
+                {role.description && (
+                  <p className="text-xs text-muted-foreground">{role.description}</p>
+                )}
+
+                <div className="flex items-center justify-end gap-1 pt-1 border-t border-border/40">
+                  <button 
+                    onClick={() => handleAssignRole(role)}
+                    className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
+                    title="Assign Users"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                  </button>
+                  <button 
+                    onClick={() => handleEditRole(role)}
+                    className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
+                    title="Edit Role"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </button>
+                  {!role.isSystem && role.name.toLowerCase() !== 'employee' && (
+                    <button 
+                      onClick={() => setRoleToDelete(role.id)}
+                      className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-border"
+                      title="Delete Role"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <table className="w-full text-sm text-left min-w-[550px]">
+              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
+                <tr>
+                  <th className="px-6 py-4 font-semibold">Role Name</th>
+                  <th className="px-6 py-4 font-semibold">Description</th>
+                  <th className="px-6 py-4 font-semibold text-center">Assigned Users</th>
+                  <th className="px-6 py-4 font-semibold text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {roles.map((role) => (
+                  <tr key={role.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center">
+                        <span className="font-semibold text-foreground">{role.name}</span>
+                        {role.isSystem && (
+                          <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold tracking-wide dark:bg-blue-900/30 dark:text-blue-400">
+                            SYSTEM
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground">{role.description}</td>
+                    <td className="px-6 py-4 text-center">
+                      <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-muted text-foreground font-medium">
+                        <Users className="h-3 w-3 mr-1.5" />
+                        {role.userCount}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex justify-end space-x-2">
+                        <button 
+                          onClick={() => handleAssignRole(role)}
+                          className="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
+                          title="Assign Users"
+                        >
+                          <UserPlus className="h-4 w-4" />
+                        </button>
+                        <button 
+                          onClick={() => handleEditRole(role)}
+                          className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
+                          title="Edit Role"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        {!role.isSystem && role.name.toLowerCase() !== 'employee' && (
+                          <button 
+                            onClick={() => setRoleToDelete(role.id)}
+                            className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-border"
+                            title="Delete Role"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -290,9 +346,10 @@ export default function RolesSettings() {
               </div>
 
               <div className="pt-4">
-                <h3 className="text-md font-semibold mb-4">Module Permissions</h3>
-                <div className="border rounded-lg overflow-hidden">
-                  <table className="w-full text-sm text-left">
+                <h3 className="text-md font-semibold mb-2">Module Permissions</h3>
+                <p className="text-xs text-muted-foreground mb-3 sm:hidden">Swipe sideways to view all permissions</p>
+                <div className="border border-border rounded-xl overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+                  <table className="w-full text-sm text-left min-w-[500px]">
                     <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Module</th>

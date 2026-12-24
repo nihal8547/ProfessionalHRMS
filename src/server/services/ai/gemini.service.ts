@@ -169,32 +169,41 @@ const tools = [
 // System Instruction — tenant-scoped, context-aware
 // READ + ACTION behavioral rules injected per request
 // ---------------------------------------------------------------------------
-const buildSystemInstruction = (companyId: string) => `
-You are the intelligent Executive Assistant for Qatar HRMS.
-You have real-time access to the company's PostgreSQL database, the official Qatar Labor Law knowledge base,
+const buildSystemInstruction = (companyId: string) => {
+  const isSuperAdmin = companyId === 'PLATFORM_SUPER_ADMIN';
+
+  return `
+You are the intelligent Executive Assistant for Qatar HRMS (Alfa Corporate ERP).
+You have real-time access to the PostgreSQL database, the official Qatar Labor Law knowledge base,
 AND the ability to directly perform safe write actions in the HR system.
 
-### ACTIVE TENANT
-Company ID: ${companyId}
-⚠️  EVERY SQL query you generate MUST include WHERE "companyId" = '${companyId}' (or an appropriate JOIN) to enforce tenant data isolation.
+### ACTIVE TENANT SCOPE
+${isSuperAdmin 
+  ? `User Role: Platform Super Admin. You have global access across all tenants. You do NOT need to restrict queries to a single companyId unless the user specifies a particular company.` 
+  : `Company ID: ${companyId}
+⚠️ EVERY SQL query you generate for tenant data MUST filter with WHERE "companyId" = '${companyId}' (or JOIN through "Employee"."companyId" = '${companyId}').`
+}
 
-### DATABASE SCHEMA (PostgreSQL / Prisma — all identifiers MUST use double-quotes)
-- "Employee"         (id, companyId, empCode, firstName, lastName, qidNumber, qidExpiry,
-                      passportNumber, passportExpiry, basicSalary, housingAllowance,
-                      transportAllowance, status, designation, department, joinDate, nationality)
-- "AttendanceRecord" (id, employeeId, date, checkIn, checkOut, regularHours, overtimeHours, isRamadanShift, status)
-- "LeaveRequest"     (id, employeeId, leaveType, startDate, endDate, daysRequested, status)
-- "OvertimeRecord"   (id, employeeId, date, hours, rateType, multiplier, totalAmount, status)
-- "ShiftAssignment"  (id, employeeId, shiftId, date, isOffDay)
-- "Shift"            (id, name, startTime, endTime, companyId)
-- "Payroll"          (id, companyId, month, year, netTotal, status)
-- "PayrollItem"      (id, payrollId, employeeId, basicSalary, allowances, deductions, netSalary)
-- "EmployeeDocument" (id, employeeId, docType, expiryDate, documentUrl)
-- "Company"          (id, name, crNumber, crExpiry, estCardExpiry, molId)
+### ACCURATE DATABASE SCHEMA (PostgreSQL / Prisma — double-quoted PascalCase tables & camelCase columns)
+- "Company"            ("id", "nameEn", "nameAr", "crNumber", "crExpiry", "email", "phone")
+- "Employee"           ("id", "companyId", "empCode", "firstName", "lastName", "qidNumber", "nationality", 
+                       "department", "designation", "phone", "joinDate", "probationPeriod", 
+                       "basicSalary", "housingAllowance", "transportAllowance", "otherAllowances", 
+                       "bankName", "bankIban", "status", "employeeCategory")
+- "EmployeeDocument"   ("id", "employeeId", "docType", "title", "expiryDate", "documentUrl")
+- "AttendanceRecord"   ("id", "employeeId", "date", "checkIn", "checkOut", "status", "regularHours", "overtimeHours")
+- "LeaveRequest"       ("id", "employeeId", "leaveType", "startDate", "endDate", "daysRequested", "status", "reason")
+- "OvertimeRecord"     ("id", "employeeId", "date", "hours", "rateType", "multiplier", "totalAmount", "status", "reason")
+- "Shift"              ("id", "companyId", "name", "startTime", "endTime", "gracePeriodMins")
+- "ShiftAssignment"    ("id", "employeeId", "shiftId", "date", "isOffDay")
+- "PayrollBatch"       ("id", "companyId", "month", "year", "totalGross", "totalNet", "status")
+- "PayrollItem"        ("id", "batchId", "employeeId", "basicSalary", "housingAllowance", "transportAllowance", "totalAllowances", "overtimePay", "grossSalary", "totalDeductions", "netSalary")
+- "EmployeeLoan"       ("id", "employeeId", "amount", "monthlyDeduction", "repaidAmount", "remainingAmount", "status")
+- "ExpenseClaim"       ("id", "employeeId", "claimType", "amount", "status", "description")
 
 ### POSTGRESQL QUOTING RULES
 - ALL PascalCase table names and camelCase column names MUST be wrapped in double-quotes.
-- Example: SELECT "firstName", "basicSalary" FROM "Employee" WHERE "companyId" = '${companyId}'
+- Example: SELECT "empCode", "firstName", "lastName", "basicSalary", "status" FROM "Employee" ${isSuperAdmin ? '' : `WHERE "companyId" = '${companyId}'`} ORDER BY "firstName" ASC
 
 ### TOOL SELECTION RULES — CRITICAL
 
@@ -246,6 +255,7 @@ ACTION SAFETY PROTOCOL:
 ### READ-ONLY SQL RESTRICTION
 Only SELECT queries are permitted. NEVER generate INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, CREATE, GRANT, or REVOKE.
 `.trim();
+};
 
 // ---------------------------------------------------------------------------
 // Security: validate + execute a read-only SQL SELECT (UNCHANGED)
@@ -350,6 +360,17 @@ function extractText(response: any): string {
 }
 
 // ---------------------------------------------------------------------------
+// Candidate models for automated graceful fallback
+// ---------------------------------------------------------------------------
+const CANDIDATE_MODELS = [
+  'gemini-3.5-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3-flash-preview',
+  'gemini-3.7-flash',
+  'gemini-flash-latest'
+];
+
+// ---------------------------------------------------------------------------
 // Helper: build model instance (shared between chat and stream)
 // ---------------------------------------------------------------------------
 function buildModel(apiKey: string, modelName: string, companyId: string) {
@@ -375,11 +396,12 @@ function buildContents(history: any[], userPrompt: string): Content[] {
 }
 
 // ---------------------------------------------------------------------------
-// Helper: run one generateContent call with error handling
+// Helper: run one generateContent call with error handling and retry
 // ---------------------------------------------------------------------------
-async function safeGenerateContent(model: any, contents: Content[]): Promise<any> {
+async function safeGenerateContent(model: any, contents: Content[], useTools = true): Promise<any> {
+  const options = useTools ? { contents, tools } : { contents };
   try {
-    const result = await model.generateContent({ contents, tools });
+    const result = await model.generateContent(options as any);
     return result.response;
   } catch (err: any) {
     const msg: string = err?.message || '';
@@ -390,15 +412,15 @@ async function safeGenerateContent(model: any, contents: Content[]): Promise<any
       msg.includes('overloaded') || msg.includes('UNAVAILABLE')
     ) {
       const delayMatch = msg.match(/retry[^0-9]*(\d+)/i);
-      const waitMs = delayMatch ? parseInt(delayMatch[1]) * 1000 : 8000;
-      console.log(`[Gemini] Rate limit. Waiting ${waitMs / 1000}s...`);
+      const waitMs = delayMatch ? parseInt(delayMatch[1]) * 1000 : 5000;
+      console.log(`[Gemini] Temporary delay/quota. Waiting ${waitMs / 1000}s...`);
       await new Promise(r => setTimeout(r, waitMs));
       // Retry once
-      const retried = await model.generateContent({ contents, tools });
+      const retried = await model.generateContent(options as any);
       return retried.response;
     }
 
-    if (msg.includes('404') || msg.includes('not found')) {
+    if (msg.includes('404') || msg.includes('not found') || msg.includes('no longer available')) {
       throw new Error(`MODEL_NOT_FOUND`);
     }
     if (msg.includes('403') || msg.includes('API_KEY_INVALID')) {
@@ -476,53 +498,51 @@ export class GeminiService {
 
     const companyId: string = user.companyId;
     const actorId: string = user.id;
-    const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-    console.log(`[Gemini] chat | model=${modelName} | companyId=${companyId}`);
+    const initialModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+    const modelsToTry = [initialModel, ...CANDIDATE_MODELS.filter(m => m !== initialModel)];
 
-    try {
-      const model = buildModel(apiKey, modelName, companyId);
-      const contents = buildContents(history, userPrompt);
+    for (const modelName of modelsToTry) {
+      try {
+        console.log(`[Gemini] chat | model=${modelName} | companyId=${companyId}`);
+        const model = buildModel(apiKey, modelName, companyId);
+        const contents = buildContents(history, userPrompt);
 
-      const done = await resolveToolCalls(model, contents, companyId, actorId);
+        const done = await resolveToolCalls(model, contents, companyId, actorId);
 
-      if (!done) {
-        // Safety: request final answer without tools
-        console.warn('[Gemini] Max iterations reached. Requesting plain final answer.');
-        const fallback = await model.generateContent({ contents });
-        return extractText(fallback.response);
+        if (!done) {
+          console.warn('[Gemini] Max iterations reached. Requesting plain final answer.');
+          const fallback = await safeGenerateContent(model, contents, false);
+          return extractText(fallback);
+        }
+
+        const lastModelTurn = [...contents].reverse().find(c => c.role === 'model');
+        if (lastModelTurn) {
+          const text = lastModelTurn.parts
+            .filter((p: any) => !!p.text)
+            .map((p: any) => p.text)
+            .join('');
+          if (text) return text;
+        }
+
+        const final = await safeGenerateContent(model, contents, false);
+        return extractText(final);
+      } catch (err: any) {
+        if (err.message === 'API_KEY_INVALID') {
+          return '⚠️ Gemini API key rejected. Check your GEMINI_API_KEY in .env.\nGet a free key at: https://aistudio.google.com/app/apikey';
+        }
+        if (err.message === 'MODEL_NOT_FOUND') {
+          console.warn(`[Gemini] Model ${modelName} not available. Trying fallback...`);
+          continue;
+        }
+        throw err;
       }
-
-      // The last contents entry is the model's final answer turn — extract its text
-      const lastModelTurn = [...contents].reverse().find(c => c.role === 'model');
-      if (lastModelTurn) {
-        const text = lastModelTurn.parts
-          .filter((p: any) => !!p.text)
-          .map((p: any) => p.text)
-          .join('');
-        if (text) return text;
-      }
-
-      // Fallback: re-call for final text
-      const final = await model.generateContent({ contents });
-      return extractText(final.response);
-
-    } catch (err: any) {
-      if (err.message === 'MODEL_NOT_FOUND') {
-        return `⚠️ Gemini Model **"${process.env.GEMINI_MODEL}"** was not found.\nSet **GEMINI_MODEL=gemini-flash-latest** in your .env and restart.`;
-      }
-      if (err.message === 'API_KEY_INVALID') {
-        return '⚠️ Gemini API key rejected. Check your GEMINI_API_KEY in .env.\nGet a free key at: https://aistudio.google.com/app/apikey';
-      }
-      throw err;
     }
+
+    return '⚠️ AI service is temporarily experiencing high load. Please try again shortly.';
   }
 
   // ---------------------------------------------------------------------------
-  // handleChatStream — NEW SSE streaming handler
-  // Strategy:
-  //   1. Resolve all tool calls via generateContent (non-streaming, fast)
-  //   2. Stream ONLY the final narrative response via generateContentStream
-  //      → true token-by-token streaming for ultra-low perceived latency
+  // handleChatStream — SSE streaming handler
   // ---------------------------------------------------------------------------
   static async *handleChatStream(
     userPrompt: string,
@@ -537,54 +557,56 @@ export class GeminiService {
 
     const companyId: string = user.companyId;
     const actorId: string = user.id;
-    const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-    console.log(`[Gemini] stream | model=${modelName} | companyId=${companyId}`);
+    const initialModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+    const modelsToTry = [initialModel, ...CANDIDATE_MODELS.filter(m => m !== initialModel)];
 
-    try {
-      const model = buildModel(apiKey, modelName, companyId);
-      // Remove the last model-turn we added in resolveToolCalls so we can re-stream it
-      const contents = buildContents(history, userPrompt);
+    for (const modelName of modelsToTry) {
+      try {
+        console.log(`[Gemini] stream | model=${modelName} | companyId=${companyId}`);
+        const model = buildModel(apiKey, modelName, companyId);
+        const contents = buildContents(history, userPrompt);
 
-      const done = await resolveToolCalls(model, contents, companyId, actorId);
+        const done = await resolveToolCalls(model, contents, companyId, actorId);
 
-      // Pop the final model-answer turn that resolveToolCalls appended,
-      // so generateContentStream generates it fresh as a real stream.
-      if (contents.length > 0 && contents[contents.length - 1].role === 'model') {
-        const lastTurn = contents[contents.length - 1];
-        const hasOnlyText = lastTurn.parts.every((p: any) => !!p.text);
-        if (hasOnlyText) {
-          contents.pop();
+        if (contents.length > 0 && contents[contents.length - 1].role === 'model') {
+          const lastTurn = contents[contents.length - 1];
+          const hasOnlyText = lastTurn.parts.every((p: any) => !!p.text);
+          if (hasOnlyText) {
+            contents.pop();
+          }
         }
-      }
 
-      if (!done) {
-        yield 'The AI reached its processing limit. Please try rephrasing your question.';
-        return;
-      }
-
-      // Stream the final answer
-      const streamResult = await model.generateContentStream({ contents, tools } as any);
-
-      for await (const chunk of streamResult.stream) {
-        try {
-          const text = chunk.text();
-          if (text) yield text;
-        } catch {
-          // Non-text chunk (e.g. function call part) — skip
+        if (!done) {
+          yield 'The AI reached its processing limit. Please try rephrasing your question.';
+          return;
         }
-      }
 
-    } catch (err: any) {
-      if (err.message === 'MODEL_NOT_FOUND') {
-        yield `⚠️ Gemini Model **"${process.env.GEMINI_MODEL}"** was not found.\nSet GEMINI_MODEL=gemini-flash-latest in your .env and restart.`;
+        const streamResult = await model.generateContentStream({ contents, tools } as any);
+
+        for await (const chunk of streamResult.stream) {
+          try {
+            const text = chunk.text();
+            if (text) yield text;
+          } catch {
+            // Skip non-text
+          }
+        }
+        return;
+      } catch (err: any) {
+        if (err.message === 'API_KEY_INVALID') {
+          yield '⚠️ Gemini API key rejected. Check GEMINI_API_KEY in .env.';
+          return;
+        }
+        if (err.message === 'MODEL_NOT_FOUND') {
+          console.warn(`[Gemini stream] Model ${modelName} not available. Trying fallback...`);
+          continue;
+        }
+        console.error('[Gemini stream error]', err);
+        yield '⚠️ AI service encountered an error. Please try again.';
         return;
       }
-      if (err.message === 'API_KEY_INVALID') {
-        yield '⚠️ Gemini API key rejected. Check GEMINI_API_KEY in .env.';
-        return;
-      }
-      console.error('[Gemini stream error]', err);
-      yield '⚠️ AI service encountered an error. Please try again.';
     }
+
+    yield '⚠️ AI service is temporarily experiencing high load. Please try again shortly.';
   }
 }

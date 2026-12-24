@@ -8,7 +8,11 @@ const router = Router();
 // The controller relies on req.user!.id to fetch their specific Employee record.
 router.use(requireAuth);
 
+router.get('/profile', EssController.getMyProfile);
+router.put('/profile', EssController.updateMyProfile);
 router.get('/dashboard', EssController.getDashboardMetrics);
+router.get('/attendance/today', EssController.getTodayAttendance);
+router.post('/attendance/punch', EssController.punchAttendance);
 router.get('/payslips', EssController.getMyPayslips);
 router.get('/leaves', EssController.getMyLeaves);
 router.post('/leaves', EssController.submitLeaveRequest);

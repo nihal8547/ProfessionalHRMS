@@ -5,11 +5,14 @@ import app from './app';
 import { env } from './config/env';
 import { logger } from './utils/logger';
 import { prisma } from './lib/prisma';
+import { SaasService } from './services/saas.service';
 
 const startServer = () => {
   try {
     const server = app.listen(env.PORT, () => {
       logger.info(`Server is running on port ${env.PORT}`);
+      SaasService.seedDefaultPlans().catch((e) => logger.error('Error seeding SaaS plans:', e));
+      SaasService.seedSuperAdmin().catch((e) => logger.error('Error seeding Super Admin:', e));
     });
 
     const shutdown = async (signal: string) => {

@@ -77,6 +77,9 @@ export class OvertimeService {
     }
 
     let updateData: any = { ...data };
+    if (data.date) {
+      updateData.date = new Date(data.date);
+    }
 
     if (hours || rateType) {
       const basicSalary = Number(record.employee.basicSalary);

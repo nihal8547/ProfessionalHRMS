@@ -42,9 +42,9 @@ export class PunchProcessorService {
 
     // Process each employee's daily logs
     for (const empCode of Object.keys(groupedLogs)) {
-      // Find employee
-      const employee = await prisma.employee.findUnique({
-        where: { empCode }
+      // Find employee in this company
+      const employee = await prisma.employee.findFirst({
+        where: { empCode, companyId }
       });
 
       if (!employee) continue; // Employee not found, can't process yet

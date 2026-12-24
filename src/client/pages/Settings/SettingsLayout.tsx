@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { Building2, Cpu, FileText, Mail, Users } from 'lucide-react';
+import { Building2, Cpu, FileText, Mail, Users, CreditCard } from 'lucide-react';
 
 export default function SettingsLayout() {
   const location = useLocation();
   const settingsLinks = [
     { name: 'General Settings', path: '/settings', icon: Building2, exact: true },
+    { name: 'Subscription & Billing', path: '/settings/billing', icon: CreditCard, exact: false },
     { name: 'Roles & Permissions', path: '/settings/roles', icon: FileText, exact: false },
     { name: 'Users', path: '/settings/users', icon: Users, exact: false },
     { name: 'Email & SMTP', path: '/settings/email', icon: Mail, exact: false },
@@ -43,10 +44,8 @@ export default function SettingsLayout() {
       </aside>
 
       {/* Settings Content Area */}
-      <main className="flex-1 bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-        <div className="h-full overflow-y-auto">
-          <Outlet />
-        </div>
+      <main className="flex-1 h-full overflow-y-auto custom-scrollbar">
+        <Outlet />
       </main>
     </div>
   );

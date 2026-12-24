@@ -5,8 +5,13 @@ export class ExpenseController {
   public static async getExpenses(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const expenses = await ExpenseService.getExpenses(companyId);
-      res.status(200).json({ success: true, data: expenses });
+      const result = await ExpenseService.getExpenses(companyId, req.query);
+      res.status(200).json({
+        success: true,
+        data: result.data,
+        pagination: result.pagination,
+        metrics: result.metrics
+      });
     } catch (error) {
       next(error);
     }
@@ -17,6 +22,26 @@ export class ExpenseController {
       const companyId = req.user!.companyId;
       const expense = await ExpenseService.submitExpense(companyId, req.body);
       res.status(201).json({ success: true, data: expense });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async updateExpense(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const expense = await ExpenseService.updateExpense(companyId, req.params.id, req.body);
+      res.status(200).json({ success: true, data: expense });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async deleteExpense(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      await ExpenseService.deleteExpense(companyId, req.params.id);
+      res.status(200).json({ success: true, message: 'Expense claim deleted successfully' });
     } catch (error) {
       next(error);
     }

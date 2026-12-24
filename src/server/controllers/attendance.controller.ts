@@ -159,7 +159,7 @@ export class AttendanceController {
       if (!date) {
         return res.status(400).json({ success: false, message: 'Date query is required' });
       }
-      const result = await AttendanceService.getDailyAttendance(companyId, date);
+      const result = await AttendanceService.getDailyAttendance(companyId, req.query);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

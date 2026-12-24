@@ -3,11 +3,41 @@ import api from '@/lib/api';
 
 type Role = 'SUPER_ADMIN' | 'HR_MANAGER' | 'LINE_MANAGER' | 'EMPLOYEE';
 
-interface User {
+export interface User {
   id: string;
   email: string;
+  name?: string;
   role: string;
+  isSuperAdmin?: boolean;
   companyId: string;
+  profileImageUrl?: string;
+  employee?: {
+    id: string;
+    empCode: string;
+    firstName: string;
+    lastName: string;
+    designation: string;
+    department: string;
+    qidNumber: string;
+    phone?: string;
+    joinDate?: string;
+    profileImageUrl?: string;
+    employeeCategory?: string;
+  };
+  company?: {
+    id: string;
+    nameEn: string;
+    nameAr?: string;
+    crNumber?: string;
+    crExpiry?: string;
+    establishmentCard?: string;
+    establishmentExpiry?: string;
+    molId?: string;
+    bankName?: string;
+    bankIban?: string;
+    documentHeader?: string;
+    logoUrl?: string;
+  };
   permissions?: Record<string, string[]>;
 }
 

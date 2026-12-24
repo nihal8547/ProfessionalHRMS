@@ -7,10 +7,11 @@ import { addDays, isAfter, isBefore, format, parseISO } from 'date-fns';
 export class DashboardService {
   static async getMetrics(companyId: string) {
     const today = new Date();
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     
     // 1. Workforce Status
     const employees = await prisma.employee.findMany({
-      where: { companyId },
+      where: isSuper ? {} : { companyId },
       select: { id: true, status: true, basicSalary: true, housingAllowance: true, transportAllowance: true, firstName: true, lastName: true }
     });
 
@@ -31,17 +32,18 @@ export class DashboardService {
     
     const documents = await prisma.employeeDocument.findMany({
       where: {
-        employee: { companyId, status: { notIn: [EmployeeStatus.TERMINATED, EmployeeStatus.RESIGNED] } },
+        employee: isSuper 
+          ? { status: { notIn: [EmployeeStatus.TERMINATED, EmployeeStatus.RESIGNED] } } 
+          : { companyId, status: { notIn: [EmployeeStatus.TERMINATED, EmployeeStatus.RESIGNED] } },
         expiryDate: { lte: thirtyDaysFromNow, gte: today }
       },
       include: { employee: { select: { firstName: true, lastName: true } } }
     });
 
     const companyDocs = await prisma.companyDocument.findMany({
-      where: {
-        companyId,
-        expiryDate: { lte: thirtyDaysFromNow, gte: today }
-      }
+      where: isSuper 
+        ? { expiryDate: { lte: thirtyDaysFromNow, gte: today } } 
+        : { companyId, expiryDate: { lte: thirtyDaysFromNow, gte: today } }
     });
 
     const expiriesList = [
@@ -72,7 +74,7 @@ export class DashboardService {
     // 4. Today Leaves
     const leaves = await prisma.leaveRequest.findMany({
       where: {
-        employee: { companyId },
+        ...(isSuper ? {} : { employee: { companyId } }),
         status: 'APPROVED',
         startDate: { lte: today },
         endDate: { gte: today }
@@ -85,15 +87,43 @@ export class DashboardService {
       type: l.leaveType
     }));
 
-    // 5. Attendance (Dummy data for now since we haven't built out the daily attendance sync logic fully)
-    // We will put realistic zeros or 100% since there's no data.
+    // 5. Attendance (Real data for today)
     const activeCount = activeWorkforce.active + activeWorkforce.probation;
+    
+    const todayStart = new Date(today);
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date(today);
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const todayAttendance = await prisma.attendanceRecord.findMany({
+      where: {
+        ...(isSuper ? {} : { employee: { companyId } }),
+        date: { gte: todayStart, lte: todayEnd },
+      },
+      include: { employee: true }
+    });
+
+    const presentCount = todayAttendance.filter(a => a.checkIn !== null).length;
+    // Late could be defined as checkIn after 9 AM, assuming standard 9-5 for now, or just if `status` implies late (we check if checkIn > 9:00 AM)
+    const lateCount = todayAttendance.filter(a => {
+      if (!a.checkIn) return false;
+      const checkInHour = a.checkIn.getHours();
+      const checkInMinute = a.checkIn.getMinutes();
+      return (checkInHour > 9 || (checkInHour === 9 && checkInMinute > 0)); // Very basic threshold
+    }).length;
+    const onTimeCount = presentCount - lateCount;
+    // Absent is total active - present (unless on leave)
+    const absentCount = Math.max(0, activeCount - presentCount - leaves.length);
+
+    // Ramadan check
+    // Very basic check: Is current month March/April approx?
+    // We'll leave it as false for now until CompanySettings model is properly defined.
     const attendance = {
-      presentPct: activeCount > 0 ? 100 : 0,
-      onTime: activeCount,
-      late: 0,
-      absent: 0,
-      isRamadan: false // Calculate based on Islamic Calendar if needed, set false for now
+      presentPct: activeCount > 0 ? Math.round((presentCount / activeCount) * 100) : 0,
+      onTime: onTimeCount,
+      late: lateCount,
+      absent: absentCount,
+      isRamadan: false
     };
 
     // 6. Summer Ban

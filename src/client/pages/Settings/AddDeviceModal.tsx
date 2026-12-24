@@ -4,17 +4,18 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, Save, Cpu, Wifi } from 'lucide-react';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 
 const deviceSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   brand: z.enum(['ZKTECO', 'HIKVISION', 'DAHUA', 'ANVIZ', 'GENERIC_TCP']),
   connectionType: z.enum(['DIRECT_TCP_IP', 'CLOUD_PUSH_ADMS', 'REST_WEBHOOK']),
-  location: z.string().optional(),
-  ipAddress: z.string().optional(),
-  port: z.coerce.number().optional(),
-  commKey: z.coerce.number().optional(),
-  serialNumber: z.string().optional(),
-  apiToken: z.string().optional(),
+  location: z.string().optional().nullable().or(z.literal('')),
+  ipAddress: z.string().optional().nullable().or(z.literal('')),
+  port: z.preprocess((val) => (val === '' || val === undefined || val === null ? 4370 : Number(val)), z.number().optional()),
+  commKey: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().optional()),
+  serialNumber: z.string().optional().nullable().or(z.literal('')),
+  apiToken: z.string().optional().nullable().or(z.literal('')),
   autoSyncEnabled: z.boolean(),
   syncIntervalMin: z.coerce.number().min(1)
 });
@@ -47,13 +48,30 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
 
   useEffect(() => {
     if (device) {
-      reset(device);
+      reset({
+        name: device.name || '',
+        brand: device.brand || 'ZKTECO',
+        connectionType: device.connectionType || 'DIRECT_TCP_IP',
+        location: device.location || '',
+        ipAddress: device.ipAddress || '',
+        port: device.port !== undefined && device.port !== null ? Number(device.port) : 4370,
+        commKey: device.commKey !== undefined && device.commKey !== null ? Number(device.commKey) : 0,
+        serialNumber: device.serialNumber || '',
+        apiToken: device.apiToken || '',
+        autoSyncEnabled: device.autoSyncEnabled ?? true,
+        syncIntervalMin: device.syncIntervalMin !== undefined && device.syncIntervalMin !== null ? Number(device.syncIntervalMin) : 15
+      });
     } else {
       reset({
+        name: '',
         brand: 'ZKTECO',
         connectionType: 'DIRECT_TCP_IP',
+        location: '',
+        ipAddress: '',
         port: 4370,
         commKey: 0,
+        serialNumber: '',
+        apiToken: '',
         autoSyncEnabled: true,
         syncIntervalMin: 15
       });
@@ -65,13 +83,19 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
     try {
       if (device?.id) {
         await api.put(`/devices/${device.id}`, data);
+        toast({ title: 'Success', description: 'Device updated successfully', type: 'success' });
       } else {
         await api.post('/devices', data);
+        toast({ title: 'Success', description: 'Device registered successfully', type: 'success' });
       }
       onSuccess();
       onClose();
     } catch (error: any) {
-      alert(error.response?.data?.message || 'Failed to save device');
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to save device configuration.',
+        type: 'error'
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -80,18 +104,18 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
-      <div className="bg-card w-full max-w-2xl rounded-xl border border-border shadow-lg flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-xl font-semibold">{device ? 'Edit Device' : 'Add New Device'}</h2>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-background/80 backdrop-blur-sm p-0 sm:p-4">
+      <div className="bg-card w-full max-w-2xl rounded-t-2xl sm:rounded-xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
+          <h2 className="text-lg sm:text-xl font-semibold">{device ? 'Edit Device' : 'Add New Device'}</h2>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto">
-          <form id="device-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
+          <form id="device-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-sm font-medium">Device Label</label>
                 <input {...register('name')} className="w-full px-3 py-2 border rounded-md" placeholder="e.g. Main Entrance" />
@@ -116,7 +140,7 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
 
             <div className="space-y-3">
               <label className="text-sm font-medium">Connection Type</label>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <label className={`flex flex-col p-4 border rounded-lg cursor-pointer ${connType === 'DIRECT_TCP_IP' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'}`}>
                   <div className="flex items-center">
                     <input type="radio" value="DIRECT_TCP_IP" {...register('connectionType')} className="sr-only" />
@@ -141,8 +165,8 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
             {connType === 'DIRECT_TCP_IP' && (
               <div className="bg-muted/30 p-4 rounded-lg space-y-4 border border-border">
                 <h3 className="text-sm font-medium">TCP/IP Network Settings</h3>
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="space-y-1 col-span-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                  <div className="space-y-1 sm:col-span-2">
                     <label className="text-xs font-medium text-muted-foreground">IP Address</label>
                     <input {...register('ipAddress')} className="w-full px-3 py-2 border rounded-md text-sm" placeholder="192.168.1.201" />
                   </div>

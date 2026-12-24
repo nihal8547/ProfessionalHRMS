@@ -2,13 +2,17 @@ import { prisma } from '../lib/prisma';
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
-
-
+import { RoleService } from '../services/role.service';
+import '../middlewares/auth.middleware';
 
 export class RoleController {
   static async getRoles(req: Request, res: Response) {
     try {
-      const companyId = req.user!.companyId;
+      const companyId = (req as any).user!.companyId;
+
+      // Ensure default roles (Super Admin and Employee) are initialized for this company
+      await RoleService.ensureDefaultRoles(companyId);
+
       const roles = await prisma.role.findMany({
         where: { companyId },
         include: {
@@ -44,7 +48,7 @@ export class RoleController {
 
   static async createRole(req: Request, res: Response) {
     try {
-      const companyId = req.user!.companyId;
+      const companyId = (req as any).user!.companyId;
       const { name, description, permissions } = req.body;
 
       if (!name) {
@@ -85,7 +89,7 @@ export class RoleController {
   static async updateRole(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const companyId = req.user!.companyId;
+      const companyId = (req as any).user!.companyId;
       const { name, description, permissions } = req.body;
 
       const existing = await prisma.role.findFirst({ where: { id, companyId } });
@@ -130,11 +134,13 @@ export class RoleController {
   static async deleteRole(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const companyId = req.user!.companyId;
+      const companyId = (req as any).user!.companyId;
 
       const existing = await prisma.role.findFirst({ where: { id, companyId } });
       if (!existing) throw new AppError('Role not found', 404);
-      if (existing.isSystem) throw new AppError('Cannot delete system roles', 403);
+      if (existing.isSystem || existing.name.toLowerCase() === 'employee') {
+        throw new AppError('The default Employee and system roles cannot be deleted', 403);
+      }
 
       await prisma.role.delete({ where: { id } });
       res.json({ success: true });
@@ -152,7 +158,7 @@ export class RoleController {
     try {
       const { id } = req.params;
       const { userId } = req.body;
-      const companyId = req.user!.companyId;
+      const companyId = (req as any).user!.companyId;
 
       const role = await prisma.role.findFirst({ where: { id, companyId } });
       if (!role) throw new AppError('Role not found', 404);

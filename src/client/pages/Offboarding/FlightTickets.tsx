@@ -15,7 +15,7 @@ export default function FlightTickets() {
   const { data: employees = [] } = useQuery({
     queryKey: ['employees'],
     queryFn: async () => {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees?limit=1000');
       return res.data.data;
     }
   });
@@ -81,11 +81,17 @@ export default function FlightTickets() {
   };
 
   const handleEdit = (ticket: any) => {
+    let pDate = '';
+    try {
+      if (ticket.preferredDate) pDate = format(new Date(ticket.preferredDate), 'yyyy-MM-dd');
+    } catch {
+      pDate = ticket.preferredDate ? String(ticket.preferredDate).split('T')[0] : '';
+    }
     setFormData({
-      employeeId: ticket.employeeId,
-      requestType: ticket.requestType,
-      destination: ticket.destination,
-      preferredDate: ticket.preferredDate.split('T')[0]
+      employeeId: ticket.employeeId || ticket.employee?.id || '',
+      requestType: ticket.requestType || 'ANNUAL_LEAVE',
+      destination: ticket.destination || '',
+      preferredDate: pDate
     });
     setEditingId(ticket.id);
     setIsAdding(true);
@@ -200,8 +206,70 @@ export default function FlightTickets() {
         </div>
       )}
 
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
-        <table className="min-w-full divide-y divide-border">
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+        {/* Mobile Cards View */}
+        <div className="sm:hidden divide-y divide-border">
+          {tickets.map((ticket: any) => (
+            <div key={ticket.id} className="p-3.5 space-y-2 bg-card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-foreground text-xs">
+                    {ticket.employee?.firstName} {ticket.employee?.lastName}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {ticket.employee?.empCode} • {ticket.destination}
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  ticket.status === 'PENDING' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' :
+                  ticket.status === 'BOOKED' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' :
+                  'bg-rose-500/10 text-rose-600 border border-rose-500/20'
+                }`}>
+                  {ticket.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-[11px] p-2 rounded-lg bg-muted/40">
+                <div>
+                  <span className="text-muted-foreground uppercase text-[9px] font-semibold">Travel Date:</span>
+                  <p className="font-medium text-foreground">{format(new Date(ticket.preferredDate), 'MMM d, yyyy')}</p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground uppercase text-[9px] font-semibold">Cost:</span>
+                  <p className="font-bold text-foreground">{ticket.cost ? `QAR ${ticket.cost}` : '-'}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between pt-1 text-[11px]">
+                <span className="text-muted-foreground capitalize">{ticket.requestType.replace('_', ' ')}</span>
+                <div className="flex items-center gap-2">
+                  {ticket.status === 'PENDING' && (
+                    <button 
+                      onClick={() => handleBookTicket(ticket.id)}
+                      className="text-primary font-semibold text-xs border border-primary/20 bg-primary/5 px-2.5 py-1 rounded-lg"
+                    >
+                      Mark Booked
+                    </button>
+                  )}
+                  {ticket.ticketUrl && (
+                    <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 border border-border px-2 py-1 rounded-lg">
+                      <Download className="w-3.5 h-3.5" /> PDF
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+          {tickets.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-xs">
+              No flight requests found.
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <table className="min-w-full divide-y divide-border min-w-[650px]">
           <thead className="bg-muted/50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Employee</th>
@@ -274,6 +342,7 @@ export default function FlightTickets() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

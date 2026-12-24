@@ -14,7 +14,7 @@ export default function DisciplinaryTracker() {
   const { data: employees = [] } = useQuery({
     queryKey: ['employees'],
     queryFn: async () => {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees?limit=1000');
       return res.data.data;
     }
   });
@@ -71,12 +71,18 @@ export default function DisciplinaryTracker() {
   };
 
   const handleEdit = (action: any) => {
+    let aDate = '';
+    try {
+      if (action.date) aDate = format(new Date(action.date), 'yyyy-MM-dd');
+    } catch {
+      aDate = action.date ? String(action.date).split('T')[0] : '';
+    }
     setFormData({
-      employeeId: action.employeeId,
-      type: action.type,
-      date: action.date.split('T')[0],
-      reason: action.reason,
-      deductionAmount: action.deductionAmount || 0
+      employeeId: action.employeeId || action.employee?.id || '',
+      type: action.type || 'VERBAL_WARNING',
+      date: aDate,
+      reason: action.reason || '',
+      deductionAmount: Number(action.deductionAmount) || 0
     });
     setEditingId(action.id);
     setIsAdding(true);
@@ -196,8 +202,75 @@ export default function DisciplinaryTracker() {
         </div>
       )}
 
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
-        <table className="min-w-full divide-y divide-border">
+      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
+        {/* Mobile Cards View */}
+        <div className="sm:hidden divide-y divide-border">
+          {actions.map((action: any) => (
+            <div key={action.id} className="p-3.5 space-y-2 bg-card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-foreground text-xs">
+                    {action.employee?.firstName} {action.employee?.lastName}
+                  </div>
+                  <span className="font-semibold text-rose-600 text-xs">
+                    {action.type.replace('_', ' ')}
+                  </span>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                  action.status === 'ACTIVE' ? 'bg-rose-500/10 text-rose-600 border border-rose-500/20' :
+                  action.status === 'APPEALED' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' :
+                  'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20'
+                }`}>
+                  {action.status}
+                </span>
+              </div>
+
+              <div className="text-xs p-2 rounded-lg bg-muted/40 space-y-1">
+                <p className="text-foreground">{action.reason}</p>
+                {action.deductionAmount > 0 && (
+                  <p className="text-amber-600 font-semibold font-mono text-[11px]">
+                    Deduction: QAR {action.deductionAmount}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                <span>Date: {format(new Date(action.date), 'MMM d, yyyy')}</span>
+                <div className="flex items-center gap-1.5">
+                  {action.status === 'ACTIVE' && (
+                    <button 
+                      onClick={() => updateStatusMutation.mutate({ id: action.id, status: 'RESOLVED' })}
+                      className="text-primary font-semibold text-xs border border-primary/20 bg-primary/5 px-2 py-0.5 rounded"
+                    >
+                      Resolve
+                    </button>
+                  )}
+                  <button 
+                    onClick={() => handleEdit(action)}
+                    className="p-1 text-muted-foreground hover:text-foreground rounded border border-border"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button 
+                    onClick={() => handleDelete(action.id)}
+                    className="p-1 text-rose-500 hover:bg-rose-50 rounded border border-border"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {actions.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-xs">
+              No disciplinary records found.
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <table className="min-w-full divide-y divide-border min-w-[650px]">
           <thead className="bg-muted/50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Employee</th>
@@ -265,6 +338,7 @@ export default function DisciplinaryTracker() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

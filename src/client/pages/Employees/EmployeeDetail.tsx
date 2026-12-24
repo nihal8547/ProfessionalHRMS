@@ -3,18 +3,20 @@ import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
   User, Briefcase, Calendar, ShieldCheck, CreditCard, Banknote, FileText, 
-  Clock, CalendarDays, Upload, FileSignature, Edit, Edit2, Calculator, CheckCircle2, AlertCircle, Eye, Download, Printer, X
+  Clock, CalendarDays, Upload, FileSignature, Edit, Edit2, Calculator, CheckCircle2, AlertCircle, Eye, Download, Printer, X, SlidersHorizontal
 } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
+import { format, differenceInDays, differenceInMonths } from 'date-fns';
 import api from '@/lib/api';
 import { Badge } from '@/components/ui';
 import AddEditEmployeeModal from './AddEditEmployeeModal';
 import PayslipModal from '@/components/payroll/PayslipModal';
+import { SetLeaveBalanceModal } from '../Leaves/SetLeaveBalanceModal';
 
 export default function EmployeeDetail() {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'DOCUMENTS' | 'ATTENDANCE' | 'LEAVES' | 'PAYSLIPS' | 'PERFORMANCE' | 'LOANS'>('OVERVIEW');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isLeaveBalanceModalOpen, setIsLeaveBalanceModalOpen] = useState(false);
   const [selectedSlipForPayslip, setSelectedSlipForPayslip] = useState<any>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -125,8 +127,12 @@ export default function EmployeeDetail() {
         qidExpiry: qidDoc?.expiryDate || new Date().toISOString(),
         passportExpiry: passportDoc?.expiryDate || new Date().toISOString(),
         otherAllowance: data.otherAllowances || 0,
-        email: data.user?.email || 'N/A',
-        phone: data.phone || 'N/A',
+        otherAllowances: data.otherAllowances || 0,
+        bankIban: data.bankIban || data.iban || '',
+        rawPhone: data.phone || '',
+        rawEmail: data.user?.email || data.email || '',
+        email: data.user?.email || (data.email && data.email !== 'N/A' ? data.email : 'N/A'),
+        phone: data.phone && data.phone !== 'N/A' ? data.phone : 'N/A',
         designation: data.designation || data.department, // Fallback if missing
         
         documents: data.documents?.map((d: any) => {
@@ -143,10 +149,13 @@ export default function EmployeeDetail() {
 
           return {
             id: d.id,
+            docType: d.docType,
+            title: d.title,
             name: docLabel,
             hasFile,
             documentUrl: d.documentUrl,
             expiry: d.expiryDate,
+            expiryDate: d.expiryDate,
             uploadedAt: d.createdAt
           };
         }) || [],
@@ -176,7 +185,25 @@ export default function EmployeeDetail() {
 
   const sickLeaveUsed = employee.leaveRequests?.filter((l: any) => l.leaveType === 'SICK' && l.status === 'APPROVED').reduce((sum: number, l: any) => sum + Number(l.daysRequested), 0) || 0;
   const annualLeaveUsed = employee.leaveRequests?.filter((l: any) => l.leaveType === 'ANNUAL' && l.status === 'APPROVED').reduce((sum: number, l: any) => sum + Number(l.daysRequested), 0) || 0;
-  const annualLeaveBalance = Math.max(0, 21 - annualLeaveUsed);
+  
+  const isManualLeave = employee.customLeaveBalance !== null && employee.customLeaveBalance !== undefined;
+  const annualEntitlementRate = Number(employee.annualLeaveDays || 30);
+  
+  let annualLeaveBalance = 0;
+  let totalEntitledLeaves = 0;
+  
+  if (isManualLeave) {
+    const base = Number(employee.customLeaveBalance);
+    const asOf = employee.leaveBalanceAsOf ? new Date(employee.leaveBalanceAsOf) : new Date(employee.joinDate || employee.createdAt);
+    const usedSinceAsOf = employee.leaveRequests?.filter((l: any) => l.leaveType === 'ANNUAL' && l.status === 'APPROVED' && new Date(l.startDate) >= asOf)
+      .reduce((sum: number, l: any) => sum + Number(l.daysRequested), 0) || 0;
+    annualLeaveBalance = Math.max(0, base - usedSinceAsOf);
+    totalEntitledLeaves = base + usedSinceAsOf;
+  } else {
+    const months = Math.max(0, differenceInMonths(new Date(), new Date(employee.joinDate || new Date())));
+    totalEntitledLeaves = Number((months * (annualEntitlementRate / 12)).toFixed(1));
+    annualLeaveBalance = Math.max(0, Number((totalEntitledLeaves - annualLeaveUsed).toFixed(1)));
+  }
 
   return (
     <div className="space-y-6">
@@ -525,14 +552,48 @@ export default function EmployeeDetail() {
         {activeTab === 'LEAVES' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-1 space-y-4">
-              <div className="bg-card rounded-xl border border-border shadow-sm p-5">
-                <h4 className="text-sm font-medium text-muted-foreground mb-2">Annual Leave Balance</h4>
-                <div className="flex items-end">
-                  <span className="text-4xl font-bold text-primary mr-2">{annualLeaveBalance}</span>
-                  <span className="text-muted-foreground pb-1">Days</span>
+              <div className="bg-card rounded-xl border border-border shadow-sm p-5 relative">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="text-sm font-semibold text-muted-foreground">Annual Leave Balance</h4>
+                  <button
+                    onClick={() => setIsLeaveBalanceModalOpen(true)}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-all border border-primary/20 shadow-sm"
+                    title="Manual Set / Adjust Leave Balance"
+                  >
+                    <SlidersHorizontal className="h-3 w-3 mr-1" />
+                    <span>Adjust</span>
+                  </button>
                 </div>
+
+                <div className="flex items-end">
+                  <span className="text-4xl font-extrabold text-primary mr-2">{annualLeaveBalance}</span>
+                  <span className="text-muted-foreground pb-1 font-medium">Days Available</span>
+                </div>
+
+                <div className="flex items-center gap-2 mt-2">
+                  {isManualLeave ? (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                      Manually Set ({Number(employee.customLeaveBalance)}d)
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+                      Auto Accrual ({annualEntitlementRate}d/yr)
+                    </span>
+                  )}
+                  {employee.leaveBalanceRemarks && (
+                    <span className="text-[11px] text-muted-foreground truncate" title={employee.leaveBalanceRemarks}>
+                      &bull; {employee.leaveBalanceRemarks}
+                    </span>
+                  )}
+                </div>
+
                 <div className="w-full bg-muted rounded-full h-2 mt-4">
-                  <div className="bg-primary h-2 rounded-full" style={{ width: `${Math.min(100, (annualLeaveBalance / 21) * 100)}%` }}></div>
+                  <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(5, (annualLeaveBalance / Math.max(totalEntitledLeaves, 30)) * 100))}%` }}></div>
+                </div>
+
+                <div className="flex justify-between items-center text-xs text-muted-foreground mt-2">
+                  <span>Used: <strong className="text-foreground">{annualLeaveUsed}d</strong></span>
+                  <span>Total Entitled: <strong className="text-foreground">{totalEntitledLeaves}d</strong></span>
                 </div>
               </div>
               
@@ -767,7 +828,10 @@ export default function EmployeeDetail() {
       <AddEditEmployeeModal 
         isOpen={isEditModalOpen} 
         onClose={() => setIsEditModalOpen(false)} 
-        onSuccess={() => window.location.reload()} // Quick hack to refresh data without full refetch logic here
+        onSuccess={() => {
+          refetch();
+          setIsEditModalOpen(false);
+        }}
         initialData={employee}
       />
 
@@ -908,6 +972,31 @@ export default function EmployeeDetail() {
           </div>
         </div>
       )}
+
+      {/* Set / Adjust Leave Balance Modal */}
+      <SetLeaveBalanceModal
+        isOpen={isLeaveBalanceModalOpen}
+        onClose={() => setIsLeaveBalanceModalOpen(false)}
+        employee={{
+          id: employee.id,
+          firstName: employee.firstName,
+          lastName: employee.lastName,
+          empCode: employee.empCode,
+          department: employee.department,
+          joinDate: employee.joinDate,
+          isManual: isManualLeave,
+          customLeaveBalance: employee.customLeaveBalance !== null && employee.customLeaveBalance !== undefined ? Number(employee.customLeaveBalance) : null,
+          annualLeaveDays: Number(employee.annualLeaveDays || 30),
+          leaveBalanceAsOf: employee.leaveBalanceAsOf,
+          leaveBalanceRemarks: employee.leaveBalanceRemarks,
+          balanceLeaves: annualLeaveBalance,
+          totalEntitledLeaves: totalEntitledLeaves,
+          usedLeaves: annualLeaveUsed
+        }}
+        onSuccess={() => {
+          refetch();
+        }}
+      />
     </div>
   );
 }

@@ -24,10 +24,15 @@ router.patch('/disciplinary/:id/status', validate(updateDisciplinaryActionSchema
 router.put('/disciplinary/:id', validate(updateDisciplinaryActionSchema), PerformanceController.updateDisciplinaryAction);
 router.delete('/disciplinary/:id', validate(deleteDisciplinaryActionSchema), PerformanceController.deleteDisciplinaryAction);
 
+// Template Routes
+router.post('/templates', PerformanceController.createTemplate);
+router.get('/templates', PerformanceController.getTemplates);
+
 // Appraisal Routes
-router.post('/appraisals', validate(createPerformanceAppraisalSchema), PerformanceController.createAppraisal);
+router.post('/appraisals', PerformanceController.createAppraisal);
 router.get('/appraisals', PerformanceController.getAppraisals);
-router.put('/appraisals/:id', validate(updatePerformanceAppraisalSchema), PerformanceController.updateAppraisal);
-router.delete('/appraisals/:id', validate(deletePerformanceAppraisalSchema), PerformanceController.deleteAppraisal);
+router.put('/appraisals/:id/self-evaluation', PerformanceController.submitSelfEvaluation);
+router.put('/appraisals/:id/manager-evaluation', PerformanceController.submitManagerEvaluation);
+router.delete('/appraisals/:id', PerformanceController.deleteAppraisal);
 
 export default router;

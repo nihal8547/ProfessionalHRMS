@@ -174,33 +174,33 @@ export default function MonthlyPayroll() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-end">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
             Monthly Payroll & WPS
           </h1>
-          <p className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
-            Manage salary disbursements and generate Qatar SIF files.
+          <div className="text-xs sm:text-sm text-muted-foreground flex flex-wrap items-center gap-2 mt-1">
+            <span>Disbursements and Qatar SIF WPS generation.</span>
             {!isLocked && (
-              <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold ml-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Live Payroll Sync
-              </div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Sync
+              </span>
             )}
             {isLocked && (
-              <div className="flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold ml-2">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold">
                 <Lock className="w-3 h-3" />
-                Payroll Locked
-              </div>
+                Locked
+              </span>
             )}
-          </p>
+          </div>
         </div>
 
-        <div className="flex space-x-3 items-center">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-3 py-2 bg-card border border-input rounded-md text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="flex-1 sm:flex-initial px-3 py-1.5 bg-card border border-input rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50"
           >
             {monthOptions.map((m) => (
               <option key={m} value={m}>
@@ -213,10 +213,10 @@ export default function MonthlyPayroll() {
             <button
               onClick={() => lockPayrollMutation.mutate()}
               disabled={lockPayrollMutation.isPending || isLoading || payrollData.length === 0}
-              className="flex items-center px-4 py-2 bg-secondary text-secondary-foreground border border-border rounded-md hover:bg-secondary/80 transition-colors disabled:opacity-50 font-medium"
+              className="flex-1 sm:flex-initial flex items-center justify-center px-3 py-1.5 bg-secondary text-secondary-foreground border border-border rounded-lg hover:bg-secondary/80 transition-colors disabled:opacity-50 text-xs font-semibold"
             >
-              <Lock className="h-4 w-4 mr-2" />
-              {lockPayrollMutation.isPending ? "Locking..." : "Finalize & Lock Payroll"}
+              <Lock className="h-3.5 w-3.5 mr-1.5" />
+              {lockPayrollMutation.isPending ? "Locking..." : "Lock Payroll"}
             </button>
           )}
 
@@ -224,10 +224,10 @@ export default function MonthlyPayroll() {
             <button
               onClick={() => unlockPayrollMutation.mutate()}
               disabled={unlockPayrollMutation.isPending || isLoading}
-              className="flex items-center px-4 py-2 bg-amber-100 text-amber-800 border border-amber-300 rounded-md hover:bg-amber-200 transition-colors disabled:opacity-50 font-medium"
+              className="flex-1 sm:flex-initial flex items-center justify-center px-3 py-1.5 bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-200 transition-colors disabled:opacity-50 text-xs font-semibold"
             >
-              <Lock className="h-4 w-4 mr-2" />
-              {unlockPayrollMutation.isPending ? "Unlocking..." : "Unlock Payroll"}
+              <Lock className="h-3.5 w-3.5 mr-1.5" />
+              {unlockPayrollMutation.isPending ? "Unlocking..." : "Unlock"}
             </button>
           )}
 
@@ -235,10 +235,10 @@ export default function MonthlyPayroll() {
             onClick={() => setIsWpsModalOpen(true)}
             disabled={!isLocked}
             title={!isLocked ? "Payroll must be locked to generate WPS" : ""}
-            className="flex items-center px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed font-medium"
+            className="w-full sm:w-auto flex items-center justify-center px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold"
           >
-            <Download className="h-4 w-4 mr-2" />
-            Download WPS (.SIF)
+            <Download className="h-3.5 w-3.5 mr-1.5" />
+            WPS (.SIF)
           </button>
         </div>
       </div>
@@ -288,7 +288,6 @@ export default function MonthlyPayroll() {
         isOpen={!!selectedRecordForPayslip}
         onClose={() => setSelectedRecordForPayslip(null)}
         record={selectedRecordForPayslip}
-        company={{}}
       />
     </div>
   );

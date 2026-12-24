@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { startOfDay, endOfDay, addDays } from 'date-fns';
 
 
@@ -22,11 +22,12 @@ export class EmployeeStatusService {
     const statuses: Record<string, LiveEmployeeStatus> = {};
 
     // 1. Fetch base employee data (to check if TERMINATED/RESIGNED)
+    const whereClause: Prisma.EmployeeWhereInput = (companyId === 'PLATFORM_SUPER_ADMIN' || !companyId)
+      ? { id: { in: employeeIds } }
+      : { id: { in: employeeIds }, companyId };
+
     const employees = await prisma.employee.findMany({
-      where: {
-        id: { in: employeeIds },
-        companyId,
-      },
+      where: whereClause,
       select: { id: true, status: true }
     });
 

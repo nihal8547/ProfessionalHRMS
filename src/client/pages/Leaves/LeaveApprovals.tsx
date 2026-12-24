@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, X, MessageCircle, CalendarClock, Plane, Pencil, Trash2 } from 'lucide-react';
+import { Check, X, MessageCircle, CalendarClock, Plane, Pencil, Trash2, SlidersHorizontal } from 'lucide-react';
 import api from '@/lib/api';
 import { DataTable } from '@/components/ui/DataTable';
 import LeaveRequestModal from './LeaveRequestModal';
 import { format } from 'date-fns';
 import { ActionModal } from '@/components/ui/ActionModal';
+import { SetLeaveBalanceModal } from './SetLeaveBalanceModal';
 
 export default function LeaveApprovals() {
   const [activeTab, setActiveTab] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'BALANCES'>('PENDING');
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [editLeave, setEditLeave] = useState<any>(null);
+  const [selectedBalanceEmployee, setSelectedBalanceEmployee] = useState<any>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const currentMonth = format(new Date(), 'yyyy-MM');
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -26,13 +28,19 @@ export default function LeaveApprovals() {
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
-    queryKey: ['leaves', activeTab],
+    queryKey: ['leaves', activeTab, searchTerm],
     queryFn: async () => {
       if (activeTab === 'BALANCES') {
         const res = await api.get('/leaves/balances');
         return res.data.data;
       } else {
-        const res = await api.get('/leaves', { params: { status: activeTab } });
+        const res = await api.get('/leaves', {
+          params: {
+            status: activeTab,
+            search: searchTerm || undefined,
+            limit: 50
+          }
+        });
         return res.data.leaves;
       }
     }
@@ -221,7 +229,20 @@ export default function LeaveApprovals() {
     },
     { 
       header: 'Balance', 
-      accessor: (row: any) => <span className="font-medium text-green-600">{row.balanceLeaves} Days</span>
+      accessor: (row: any) => (
+        <div className="flex flex-col items-start gap-1">
+          <span className="font-bold text-emerald-600 text-sm">{row.balanceLeaves} Days</span>
+          {row.isManual ? (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              Manual ({row.customLeaveBalance}d)
+            </span>
+          ) : (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
+              Auto (Tenure)
+            </span>
+          )}
+        </div>
+      )
     },
     { 
       header: 'Next Leave In', 
@@ -231,6 +252,19 @@ export default function LeaveApprovals() {
         </span>
       ) : (
         <span className="text-muted-foreground text-sm">No upcoming leaves</span>
+      )
+    },
+    {
+      header: 'Action',
+      accessor: (row: any) => (
+        <button
+          onClick={() => setSelectedBalanceEmployee(row)}
+          className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground transition-all border border-primary/20 shadow-sm"
+          title="Manual Set / Adjust Leave Balance"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span>Set Balance</span>
+        </button>
       )
     }
   ];
@@ -323,6 +357,15 @@ export default function LeaveApprovals() {
         type="prompt"
         confirmText={modalState.status === 'REJECTED' ? 'Reject' : 'Submit'}
         isDanger={modalState.status === 'REJECTED'}
+      />
+
+      <SetLeaveBalanceModal
+        isOpen={!!selectedBalanceEmployee}
+        onClose={() => setSelectedBalanceEmployee(null)}
+        employee={selectedBalanceEmployee}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['leaves'] });
+        }}
       />
     </div>
   );

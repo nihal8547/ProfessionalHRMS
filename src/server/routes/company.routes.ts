@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { CompanyController } from '../controllers/company.controller';
 import { requireAuth, requireRoles } from '../middlewares/auth.middleware';
+import { validate } from '../middlewares/validate.middleware';
+import { updateCompanySettingsSchema, uploadCompanyDocumentSchema } from '../schemas/company.schema';
 
 const router = Router();
 
@@ -13,6 +15,7 @@ router.get(
 
 router.put(
   '/settings',
+  validate(updateCompanySettingsSchema),
   CompanyController.updateSettings
 );
 
@@ -25,6 +28,7 @@ router.get(
 router.post(
   '/documents',
   requireRoles(['SUPER_ADMIN', 'HR_MANAGER']),
+  validate(uploadCompanyDocumentSchema),
   CompanyController.uploadDocument
 );
 

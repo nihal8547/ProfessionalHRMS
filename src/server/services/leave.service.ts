@@ -1,12 +1,13 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { RealtimeService } from './realtime.service';
 
 
 
 export class LeaveService {
   public static async getLeaves(companyId: string, query: any) {
-    const { status, employeeId, startDate, endDate, page = 1, limit = 10 } = query;
+    const { status, employeeId, startDate, endDate, search, page = 1, limit = 10 } = query;
 
     const where: Prisma.LeaveRequestWhereInput = {
       employee: { companyId }
@@ -17,6 +18,18 @@ export class LeaveService {
     if (startDate && endDate) {
       where.startDate = { gte: new Date(startDate) };
       where.endDate = { lte: new Date(endDate) };
+    }
+
+    if (search && search.trim()) {
+      const term = search.trim();
+      where.employee = {
+        companyId,
+        OR: [
+          { firstName: { contains: term, mode: 'insensitive' } },
+          { lastName: { contains: term, mode: 'insensitive' } },
+          { empCode: { contains: term, mode: 'insensitive' } }
+        ]
+      };
     }
 
     const leaves = await prisma.leaveRequest.findMany({
@@ -34,6 +47,86 @@ export class LeaveService {
     const total = await prisma.leaveRequest.count({ where });
 
     return { leaves, total, page: Number(page), limit: Number(limit) };
+  }
+
+  /**
+   * Preview leave duration and Qatar Labor Law Article 82 sick leave salary deduction breakdown
+   */
+  public static async calculateLeavePreview(companyId: string, payload: any) {
+    const { employeeId, leaveType, startDate, endDate, startHalfDay, endHalfDay } = payload;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    const diffMs = end.getTime() - start.getTime();
+    const rawCalendarDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24)) + 1;
+    let daysRequested = Math.max(1, rawCalendarDays);
+
+    if (daysRequested === 1) {
+      if (startHalfDay || endHalfDay) {
+        daysRequested = 0.5;
+      }
+    } else {
+      if (startHalfDay) daysRequested -= 0.5;
+      if (endHalfDay) daysRequested -= 0.5;
+    }
+
+    let sickLeaveBreakdown = null;
+
+    if (leaveType === 'SICK' && employeeId) {
+      const currentYearStart = new Date(start.getFullYear(), 0, 1);
+      const currentYearEnd = new Date(start.getFullYear(), 11, 31, 23, 59, 59);
+
+      const pastSickLeaves = await prisma.leaveRequest.findMany({
+        where: {
+          employeeId,
+          leaveType: 'SICK',
+          status: 'APPROVED',
+          startDate: { gte: currentYearStart, lte: currentYearEnd }
+        },
+        select: { daysRequested: true }
+      });
+
+      const priorDaysUsed = pastSickLeaves.reduce((acc, curr) => acc + Number(curr.daysRequested || 0), 0);
+      const totalNewDays = priorDaysUsed + daysRequested;
+
+      // Qatar Labor Law Article 82:
+      // First 2 weeks (14 days): 100% full pay
+      // Next 4 weeks (28 days): 50% half pay
+      // Next 6 weeks (42 days): 0% unpaid
+      const fullPayLimit = 14;
+      const halfPayLimit = 14 + 28; // 42
+      const unpaidLimit = 42 + 42;  // 84
+
+      let days100 = 0;
+      let days50 = 0;
+      let days0 = 0;
+
+      for (let day = priorDaysUsed + 1; day <= totalNewDays; day += 0.5) {
+        if (day <= fullPayLimit) {
+          days100 += 0.5;
+        } else if (day <= halfPayLimit) {
+          days50 += 0.5;
+        } else if (day <= unpaidLimit) {
+          days0 += 0.5;
+        } else {
+          days0 += 0.5;
+        }
+      }
+
+      sickLeaveBreakdown = {
+        priorDaysUsed,
+        daysRequested,
+        days100,
+        days50,
+        days0,
+        exceedsMaxSlab: totalNewDays > unpaidLimit
+      };
+    }
+
+    return {
+      daysRequested,
+      sickLeaveBreakdown
+    };
   }
 
   public static async applyLeave(companyId: string, userId: string, data: any) {
@@ -58,11 +151,12 @@ export class LeaveService {
       throw new AppError('Target employee not found or does not belong to your company', 404);
     }
 
-    // Calculate days requested
+    // Calculate days requested (supports fractional half-day 0.5, 1.5, etc.)
     const start = new Date(startDate);
     const end = new Date(endDate);
-    // Rough calculation (ideally exclude weekends/holidays based on logic)
-    const daysRequested = Math.ceil((end.getTime() - start.getTime()) / (1000 * 3600 * 24)) + 1;
+    let daysRequested = data.daysRequested !== undefined && Number(data.daysRequested) > 0
+      ? Number(data.daysRequested)
+      : Math.ceil((end.getTime() - start.getTime()) / (1000 * 3600 * 24)) + 1;
 
     const leaveRequest = await prisma.leaveRequest.create({
       data: {
@@ -77,6 +171,13 @@ export class LeaveService {
       }
     });
 
+    RealtimeService.emitToCompany(companyId, 'leaves:updated', {
+      action: 'CREATED',
+      id: leaveRequest.id,
+      employeeId: leaveRequest.employeeId,
+      status: leaveRequest.status
+    });
+
     return leaveRequest;
   }
 
@@ -87,14 +188,72 @@ export class LeaveService {
 
     if (!leave) throw new AppError('Leave request not found', 404);
 
-    return prisma.leaveRequest.update({
+    const updated = await prisma.leaveRequest.update({
       where: { id },
       data: { 
         status,
         approvedBy: status === 'APPROVED' ? adminId : undefined,
-        // If we had a comment field we would update it here, but Prisma schema might not have it.
-        // Assuming we just update the status for now.
       }
     });
+
+    RealtimeService.emitToCompany(companyId, 'leaves:updated', {
+      action: 'STATUS_CHANGED',
+      id: updated.id,
+      status: updated.status
+    });
+
+    return updated;
+  }
+
+  public static async updateLeave(companyId: string, id: string, data: any) {
+    const leave = await prisma.leaveRequest.findFirst({
+      where: { id, employee: { companyId } }
+    });
+    if (!leave) throw new AppError('Leave request not found', 404);
+
+    const updateData: any = {};
+    if (data.leaveType) updateData.leaveType = data.leaveType;
+    if (data.startDate) updateData.startDate = new Date(data.startDate);
+    if (data.endDate) updateData.endDate = new Date(data.endDate);
+    if (data.reason !== undefined) updateData.reason = data.reason;
+    if (data.attachmentUrl !== undefined || data.attachmentBase64 !== undefined) {
+      updateData.attachmentUrl = data.attachmentUrl || data.attachmentBase64 || null;
+    }
+    if (data.status) updateData.status = data.status;
+
+    if (data.daysRequested !== undefined && Number(data.daysRequested) > 0) {
+      updateData.daysRequested = Number(data.daysRequested);
+    } else if (updateData.startDate && updateData.endDate) {
+      updateData.daysRequested = Math.ceil((updateData.endDate.getTime() - updateData.startDate.getTime()) / (1000 * 3600 * 24)) + 1;
+    }
+
+    const updated = await prisma.leaveRequest.update({
+      where: { id },
+      data: updateData
+    });
+
+    RealtimeService.emitToCompany(companyId, 'leaves:updated', {
+      action: 'UPDATED',
+      id: updated.id,
+      status: updated.status
+    });
+
+    return updated;
+  }
+
+  public static async deleteLeave(companyId: string, id: string) {
+    const leave = await prisma.leaveRequest.findFirst({
+      where: { id, employee: { companyId } }
+    });
+    if (!leave) throw new AppError('Leave request not found', 404);
+
+    const deleted = await prisma.leaveRequest.delete({ where: { id } });
+
+    RealtimeService.emitToCompany(companyId, 'leaves:updated', {
+      action: 'DELETED',
+      id
+    });
+
+    return deleted;
   }
 }

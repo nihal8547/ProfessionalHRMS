@@ -5,36 +5,48 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { X, ChevronRight, ChevronLeft, Save, Plus, Trash2, User } from 'lucide-react';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 
 const employeeSchema = z.object({
+  empCode: z.string().optional(),
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Invalid email format'),
-  phone: z.string().min(8, 'Phone number is required'),
+  email: z.string().email('Invalid email format').or(z.literal('')).optional(),
+  phone: z.string().optional().or(z.literal('')),
   designation: z.string().min(1, 'Designation is required'),
   department: z.string().min(1, 'Department is required'),
+  employeeCategory: z.string().default('Office'),
   nationality: z.string().min(1, 'Nationality is required').default('Unknown'),
   joinDate: z.string().min(1, 'Join date is required'),
   probationPeriod: z.coerce.number().min(0).max(180),
   status: z.enum(['ACTIVE', 'ON_LEAVE', 'PROBATION', 'TERMINATED', 'RESIGNED']).default('ACTIVE').optional(),
   
   qidNumber: z.string().regex(/^\d{11}$/, 'QID must be exactly 11 digits'),
-  qidExpiry: z.string().min(1, 'QID Expiry is required'),
+  qidExpiry: z.string().optional().or(z.literal('')),
   passportNumber: z.string().min(5, 'Passport is required'),
-  passportExpiry: z.string().min(1, 'Passport Expiry is required'),
+  passportExpiry: z.string().optional().or(z.literal('')),
   
-  basicSalary: z.coerce.number().min(1000, 'Basic Salary must be at least QAR 1000 (Qatar Labor Law)'),
-  housingAllowance: z.coerce.number().min(0).default(0),
-  transportAllowance: z.coerce.number().min(0).default(0),
-  otherAllowances: z.coerce.number().min(0).default(0),
-  bankName: z.string().min(2, 'Bank name is required'),
-  bankIban: z.string().regex(/^QA[a-zA-Z0-9]{27}$/, 'IBAN must start with QA and be exactly 29 chars').optional().or(z.literal('')),
+  basicSalary: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0, 'Basic Salary cannot be negative')).default(0),
+  housingAllowance: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
+  transportAllowance: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
+  otherAllowances: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
+  bankName: z.string().optional().or(z.literal('')),
+  bankIban: z.string().regex(/^QA[a-zA-Z0-9]{27}$/i, 'IBAN must start with QA and be exactly 29 chars').optional().or(z.literal('')),
+  annualLeaveDays: z.preprocess((val) => (val === '' || val === undefined || val === null ? 30 : Number(val)), z.number().min(0).max(365)).default(30).optional(),
+  customLeaveBalance: z.preprocess((val) => (val === '' || val === undefined || val === null ? undefined : Number(val)), z.number().min(0)).optional().nullable(),
 
   createLogin: z.boolean().default(false).optional(),
   password: z.string().optional(),
   roleId: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.createLogin) {
+    if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'A valid email is required to create a login account',
+        path: ['email']
+      });
+    }
     if (!data.password || data.password.length < 6) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -55,6 +67,17 @@ interface Props {
   employee?: any; // Alias for initialData when passed from EmployeeList
 }
 
+const toDateInputString = (dateVal: any): string => {
+  if (!dateVal) return '';
+  try {
+    const d = new Date(dateVal);
+    if (isNaN(d.getTime())) return '';
+    return d.toISOString().split('T')[0];
+  } catch {
+    return '';
+  }
+};
+
 export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initialData, employee }: Props) {
   const resolvedData = initialData ?? employee;
   const queryClient = useQueryClient();
@@ -66,9 +89,49 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
   const [customDocs, setCustomDocs] = useState<{title: string, base64: string}[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
 
+  const { register, handleSubmit, trigger, watch, setValue, reset, formState: { errors } } = useForm({
+    resolver: zodResolver(employeeSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      empCode: '',
+      firstName: '',
+      lastName: '',
+      department: 'General',
+      designation: 'Employee',
+      employeeCategory: 'Office',
+      nationality: 'Unknown',
+      joinDate: toDateInputString(new Date()),
+      probationPeriod: 180,
+      status: 'ACTIVE',
+      email: '',
+      phone: '',
+      qidNumber: '',
+      qidExpiry: '',
+      passportNumber: '',
+      passportExpiry: '',
+      basicSalary: 0,
+      housingAllowance: 0,
+      transportAllowance: 0,
+      otherAllowances: 0,
+      bankName: '',
+      bankIban: '',
+      createLogin: false,
+      roleId: '',
+    }
+  });
+
   useEffect(() => {
     if (isOpen) {
-      api.get('/roles').then(res => setRoles(res.data)).catch(console.error);
+      api.get('/roles').then(res => {
+        const fetchedRoles = res.data || [];
+        setRoles(fetchedRoles);
+        if (!initialData && !resolvedData) {
+          const empRole = fetchedRoles.find((r: any) => r.name.toLowerCase() === 'employee');
+          if (empRole) {
+            setValue('roleId', empRole.id);
+          }
+        }
+      }).catch(console.error);
     }
   }, [isOpen]);
 
@@ -91,38 +154,152 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
     setCustomDocs(updated);
   };
 
-  const { register, handleSubmit, trigger, watch, reset, formState: { errors } } = useForm({
-    resolver: zodResolver(employeeSchema),
-    mode: 'onTouched',
-    defaultValues: resolvedData ? {
-      ...resolvedData,
-      qidNumber: resolvedData.qidNumber || resolvedData.qid || '',
-      passportNumber: resolvedData.passportNumber || resolvedData.passportNo || '',
-      bankIban: resolvedData.iban || resolvedData.bankIban || '',
-      joinDate: resolvedData.joinDate ? resolvedData.joinDate.split('T')[0] : '',
-      createLogin: !!resolvedData.user,
-      roleId: resolvedData.user?.roleId || '',
-    } : {}
-  });
-
-  // Reset form when opened or initialData changes
+  // Reset form and populate all fields when opened or data changes
   useEffect(() => {
     if (isOpen) {
       if (resolvedData) {
-        reset({
-          ...resolvedData,
-          qidNumber: resolvedData.qidNumber || resolvedData.qid || '',
-          passportNumber: resolvedData.passportNumber || resolvedData.passportNo || '',
-          bankIban: resolvedData.iban || resolvedData.bankIban || '',
-          joinDate: resolvedData.joinDate ? new Date(resolvedData.joinDate).toISOString().split('T')[0] : '',
-          qidExpiry: resolvedData.documents?.find((d: any) => d.docType === 'QID')?.expiryDate ? new Date(resolvedData.documents.find((d: any) => d.docType === 'QID').expiryDate).toISOString().split('T')[0] : '',
-          passportExpiry: resolvedData.documents?.find((d: any) => d.docType === 'PASSPORT')?.expiryDate ? new Date(resolvedData.documents.find((d: any) => d.docType === 'PASSPORT').expiryDate).toISOString().split('T')[0] : '',
-          status: resolvedData.status || 'ACTIVE',
-          createLogin: !!resolvedData.user,
-          roleId: resolvedData.user?.roleId || '',
-        });
+        const populateForm = (data: any) => {
+          if (!data) return;
+
+          const rawDocs = Array.isArray(data.documents) ? data.documents : [];
+          const qidDoc = rawDocs.find((d: any) => 
+            d.docType === 'QID' || 
+            d.title?.toLowerCase().includes('qid') || 
+            d.name?.toLowerCase().includes('qid')
+          );
+          const passportDoc = rawDocs.find((d: any) => 
+            d.docType === 'PASSPORT' || 
+            d.title?.toLowerCase().includes('passport') || 
+            d.name?.toLowerCase().includes('passport')
+          );
+
+          const qidExpiryVal = toDateInputString(data.qidExpiry) || 
+                               toDateInputString(qidDoc?.expiryDate) || 
+                               toDateInputString(qidDoc?.expiry) || 
+                               '';
+
+          const passportExpiryVal = toDateInputString(data.passportExpiry) || 
+                                   toDateInputString(passportDoc?.expiryDate) || 
+                                   toDateInputString(passportDoc?.expiry) || 
+                                   '';
+
+          const joinDateVal = toDateInputString(data.joinDate) || toDateInputString(new Date());
+
+          const cleanEmail = (
+            data.user?.email || 
+            data.rawEmail || 
+            (data.email && data.email !== 'N/A' ? data.email : '') || 
+            ''
+          ).trim();
+
+          const cleanPhone = (
+            (data.phone && data.phone !== 'N/A' ? data.phone : '') || 
+            data.rawPhone || 
+            ''
+          ).trim();
+
+          // Set existing document images into state for previews
+          if (data.profileImageUrl && typeof data.profileImageUrl === 'string') {
+            setProfileImageBase64(data.profileImageUrl);
+          } else {
+            setProfileImageBase64('');
+          }
+
+          if (qidDoc?.documentUrl && qidDoc.documentUrl !== 'pending') {
+            setQidImageBase64(qidDoc.documentUrl);
+          } else {
+            setQidImageBase64('');
+          }
+
+          if (passportDoc?.documentUrl && passportDoc.documentUrl !== 'pending') {
+            setPassportImageBase64(passportDoc.documentUrl);
+          } else {
+            setPassportImageBase64('');
+          }
+
+          // Custom documents
+          const otherDocs = rawDocs
+            .filter((d: any) => d !== qidDoc && d !== passportDoc && (d.docType === 'OTHER' || (d.docType !== 'QID' && d.docType !== 'PASSPORT')))
+            .map((d: any) => ({
+              title: d.title || d.name || 'Document',
+              base64: d.documentUrl && d.documentUrl !== 'pending' ? d.documentUrl : ''
+            }))
+            .filter((d: any) => d.base64);
+          setCustomDocs(otherDocs);
+
+          reset({
+            empCode: data.empCode || '',
+            firstName: data.firstName || '',
+            lastName: data.lastName || '',
+            department: (data.department && data.department !== 'undefined') ? data.department : 'General',
+            designation: (data.designation && data.designation !== 'undefined') ? data.designation : 'Employee',
+            employeeCategory: data.employeeCategory || 'Office',
+            nationality: data.nationality || 'Unknown',
+            joinDate: joinDateVal,
+            probationPeriod: Number(data.probationPeriod) || 180,
+            status: data.status || 'ACTIVE',
+            email: cleanEmail,
+            phone: cleanPhone,
+            qidNumber: data.qidNumber || data.qid || '',
+            qidExpiry: qidExpiryVal,
+            passportNumber: data.passportNumber || data.passportNo || '',
+            passportExpiry: passportExpiryVal,
+            basicSalary: Number(data.basicSalary) || 0,
+            housingAllowance: Number(data.housingAllowance) || 0,
+            transportAllowance: Number(data.transportAllowance) || 0,
+            otherAllowances: Number(data.otherAllowances ?? data.otherAllowance) || 0,
+            bankName: data.bankName || '',
+            bankIban: data.bankIban || data.iban || '',
+            annualLeaveDays: data.annualLeaveDays !== undefined && data.annualLeaveDays !== null ? Number(data.annualLeaveDays) : 30,
+            customLeaveBalance: (data.customLeaveBalance !== undefined && data.customLeaveBalance !== null && data.customLeaveBalance !== '') ? Number(data.customLeaveBalance) : undefined,
+            createLogin: Boolean(data.user || data.userId),
+            roleId: data.user?.roleId || '',
+          });
+        };
+
+        populateForm(resolvedData);
+
+        if (resolvedData.id) {
+          api.get(`/employees/${resolvedData.id}`).then(res => {
+            const fetched = res.data?.data || res.data;
+            if (fetched) {
+              populateForm(fetched);
+            }
+          }).catch(console.error);
+        }
       } else {
-        reset({});
+        setProfileImageBase64('');
+        setQidImageBase64('');
+        setPassportImageBase64('');
+        setCustomDocs([]);
+        reset({
+          empCode: '',
+          firstName: '',
+          lastName: '',
+          department: 'General',
+          designation: 'Employee',
+          employeeCategory: 'Office',
+          nationality: 'Unknown',
+          joinDate: toDateInputString(new Date()),
+          probationPeriod: 180,
+          basicSalary: 0,
+          housingAllowance: 0,
+          transportAllowance: 0,
+          otherAllowances: 0,
+          bankName: '',
+          bankIban: '',
+          annualLeaveDays: 30,
+          customLeaveBalance: undefined,
+          status: 'ACTIVE',
+          email: '',
+          phone: '',
+          qidNumber: '',
+          qidExpiry: '',
+          passportNumber: '',
+          passportExpiry: '',
+          createLogin: false,
+          roleId: '',
+        });
       }
       setStep(1);
     }
@@ -132,9 +309,15 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
 
   const nextStep = async () => {
     let fieldsToValidate: any[] = [];
-    if (step === 1) fieldsToValidate = ['firstName', 'lastName', 'email', 'phone', 'designation', 'department', 'nationality', 'joinDate'];
-    if (step === 2) fieldsToValidate = ['qidNumber', 'qidExpiry', 'passportNumber', 'passportExpiry'];
+    if (step === 1) fieldsToValidate = ['firstName', 'lastName', 'designation', 'department', 'nationality', 'joinDate'];
+    if (step === 2) fieldsToValidate = ['qidNumber', 'passportNumber'];
     if (step === 3) fieldsToValidate = ['basicSalary', 'housingAllowance', 'transportAllowance', 'otherAllowances', 'bankName', 'bankIban'];
+    
+    if (step === 1 && watch('createLogin')) {
+      fieldsToValidate.push('email', 'password');
+    } else if (step === 1 && watch('email')) {
+      fieldsToValidate.push('email');
+    }
     
     const isValid = await trigger(fieldsToValidate);
     if (isValid) setStep(s => s + 1);
@@ -158,11 +341,17 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
       });
 
       if (resolvedData?.id) {
-        await api.put(`/employees/${resolvedData.id}`, {
+        const updatePayload: any = {
           ...data,
           profileImageUrl: profileImageBase64 || resolvedData.profileImageUrl || undefined,
           documents: docsPayload
-        });
+        };
+        if (!updatePayload.email) delete updatePayload.email;
+        if (!updatePayload.createLogin) {
+          delete updatePayload.password;
+          delete updatePayload.roleId;
+        }
+        await api.put(`/employees/${resolvedData.id}`, updatePayload);
       } else {
         await api.post('/employees', {
           ...data,
@@ -170,52 +359,63 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
           documents: docsPayload
         });
       }
+      queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["payroll"] });
+      queryClient.invalidateQueries({ queryKey: ["employee"] });
+      toast({
+        title: 'Success',
+        description: resolvedData?.id ? 'Employee details updated successfully.' : 'New employee registered successfully.',
+        type: 'success'
+      });
       onSuccess();
       onClose();
-    } catch (error) {
-      console.error('Failed to create employee', error);
-      alert('Failed to save employee. Check console.');
+    } catch (error: any) {
+      console.error('Failed to create/update employee', error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.message || 'Failed to save employee. Please verify required fields.',
+        type: 'error'
+      });
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="bg-card w-full max-w-2xl rounded-xl border border-border shadow-lg flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h2 className="text-xl font-semibold">{resolvedData ? 'Edit Employee' : 'Add New Employee'}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-card w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
+          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">{resolvedData ? 'Edit Employee' : 'Add New Employee'}</h2>
+          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="px-6 py-3 border-b border-border flex items-center justify-between bg-muted/30 overflow-x-auto whitespace-nowrap">
-          <div className="flex items-center space-x-2 text-sm font-medium">
-            <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-full ${step >= 1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>1</span>
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-border flex items-center justify-between bg-muted/30 overflow-x-auto whitespace-nowrap scrollbar-none shrink-0">
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
+            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 1 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>1</span>
             <span className={step >= 1 ? 'text-foreground' : 'text-muted-foreground'}>Personal</span>
           </div>
-          <div className="h-px bg-border w-4 md:flex-1 mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-2 text-sm font-medium">
-            <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-full ${step >= 2 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>2</span>
+          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
+            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 2 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>2</span>
             <span className={step >= 2 ? 'text-foreground' : 'text-muted-foreground'}>Compliance</span>
           </div>
-          <div className="h-px bg-border w-4 md:flex-1 mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-2 text-sm font-medium">
-            <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-full ${step >= 3 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>3</span>
+          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
+            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 3 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>3</span>
             <span className={step >= 3 ? 'text-foreground' : 'text-muted-foreground'}>Salary</span>
           </div>
-          <div className="h-px bg-border w-4 md:flex-1 mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-2 text-sm font-medium">
-            <span className={`flex-shrink-0 w-6 h-6 flex items-center justify-center rounded-full ${step >= 4 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>4</span>
+          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
+            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 4 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>4</span>
             <span className={step >= 4 ? 'text-foreground' : 'text-muted-foreground'}>Documents</span>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto p-6 space-y-6 flex-1">
+        <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1">
           {step === 1 && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               <div className="space-y-1 col-span-2">
                 <label className="text-sm font-medium">Profile Image</label>
                 <div className="flex items-center space-x-4">
@@ -232,6 +432,11 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
                     }
                   }} className="text-sm" />
                 </div>
+              </div>
+              <div className="space-y-1 col-span-2">
+                <label className="text-sm font-medium">Employee ID (Emp Code)</label>
+                <input {...register('empCode')} placeholder="e.g. EMP-10025" className="w-full px-3 py-2 border rounded-md font-mono" />
+                {errors.empCode && <p className="text-xs text-destructive">{errors.empCode.message as string}</p>}
               </div>
               <div className="space-y-1">
                 <label className="text-sm font-medium">First Name</label>
@@ -262,6 +467,16 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
                 <label className="text-sm font-medium">Designation</label>
                 <input {...register('designation')} className="w-full px-3 py-2 border rounded-md" />
                 {errors.designation && <p className="text-xs text-destructive">{errors.designation.message as string}</p>}
+              </div>
+              <div className="space-y-1">
+                <label className="text-sm font-medium">Employee Category</label>
+                <select {...register('employeeCategory')} className="w-full px-3 py-2 border rounded-md bg-background">
+                  <option value="Office">Office</option>
+                  <option value="On-site">On-site</option>
+                  <option value="Remote">Remote</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
+                {errors.employeeCategory && <p className="text-xs text-destructive">{errors.employeeCategory.message as string}</p>}
               </div>
               <div className="space-y-1">
                 <label className="text-sm font-medium">Nationality</label>
@@ -338,7 +553,14 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
                     setQidImageBase64(await fileToBase64(e.target.files[0]));
                   }
                 }} className="w-full px-3 py-2 border rounded-md text-sm" />
-                {qidImageBase64 && <div className="mt-2 text-xs text-green-600">QID Image attached</div>}
+                {qidImageBase64 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    {qidImageBase64.startsWith('data:image/') && (
+                      <img src={qidImageBase64} alt="QID Preview" className="h-10 w-16 object-cover rounded border border-border" />
+                    )}
+                    <span className="text-xs text-emerald-600 font-medium">✓ QID Document attached</span>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1 mt-4">
@@ -358,7 +580,14 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
                     setPassportImageBase64(await fileToBase64(e.target.files[0]));
                   }
                 }} className="w-full px-3 py-2 border rounded-md text-sm" />
-                {passportImageBase64 && <div className="mt-2 text-xs text-green-600">Passport Image attached</div>}
+                {passportImageBase64 && (
+                  <div className="mt-2 flex items-center gap-2">
+                    {passportImageBase64.startsWith('data:image/') && (
+                      <img src={passportImageBase64} alt="Passport Preview" className="h-10 w-16 object-cover rounded border border-border" />
+                    )}
+                    <span className="text-xs text-emerald-600 font-medium">✓ Passport Document attached</span>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -394,6 +623,41 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
                 <label className="text-sm font-medium">Bank IBAN</label>
                 <input {...register('bankIban')} maxLength={29} className="w-full px-3 py-2 border rounded-md" placeholder="QA..." />
                 {errors.bankIban && <p className="text-xs text-destructive">{errors.bankIban.message as string}</p>}
+              </div>
+
+              {/* Leave Settings */}
+              <div className="col-span-2 pt-2 border-t border-border mt-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  Leave Entitlement & Initial Balance
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium">Annual Leave Entitlement (Days/Year)</label>
+                    <input 
+                      type="number" 
+                      step="1"
+                      min="0"
+                      max="365"
+                      {...register('annualLeaveDays')} 
+                      className="w-full px-3 py-2 border rounded-md" 
+                      placeholder="30"
+                    />
+                    <p className="text-[11px] text-muted-foreground">Standard Qatar Law rate is 30 days per year.</p>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium">Initial / Custom Leave Balance (Days)</label>
+                    <input 
+                      type="number" 
+                      step="0.5"
+                      min="0"
+                      max="365"
+                      {...register('customLeaveBalance')} 
+                      className="w-full px-3 py-2 border rounded-md" 
+                      placeholder="Leave blank for automatic tenure accrual"
+                    />
+                    <p className="text-[11px] text-muted-foreground">Optional. Set if onboarding with an existing balance.</p>
+                  </div>
+                </div>
               </div>
             </div>
           )}

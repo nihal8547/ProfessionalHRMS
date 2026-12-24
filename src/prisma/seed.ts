@@ -80,6 +80,38 @@ async function main() {
     }
   });
 
+  const employeeRole = await prisma.role.upsert({
+    where: { companyId_name: { companyId: company.id, name: 'Employee' } },
+    update: {},
+    create: {
+      companyId: company.id,
+      name: 'Employee',
+      description: 'Default role for employees with basic self-service access',
+      isSystem: true,
+      permissions: {
+        create: [
+          { module: 'dashboard', action: 'read' },
+          { module: 'employees', action: 'read' },
+          { module: 'attendance', action: 'read' },
+          { module: 'attendance', action: 'write' },
+          { module: 'overtime', action: 'read' },
+          { module: 'overtime', action: 'write' },
+          { module: 'leaves', action: 'read' },
+          { module: 'leaves', action: 'write' },
+          { module: 'performance', action: 'read' },
+          { module: 'payroll', action: 'read' },
+          { module: 'loans', action: 'read' },
+          { module: 'loans', action: 'write' },
+          { module: 'expenses', action: 'read' },
+          { module: 'expenses', action: 'write' },
+          { module: 'documents', action: 'read' },
+          { module: 'letters', action: 'read' },
+          { module: 'letters', action: 'write' },
+        ]
+      }
+    }
+  });
+
   // 3. Create Users
   const superAdmin = await prisma.user.upsert({
     where: { email: 'test@admin.com' },

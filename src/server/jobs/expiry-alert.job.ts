@@ -1,20 +1,8 @@
 import { prisma } from '../lib/prisma';
 import cron from 'node-cron';
 import { PrismaClient, DocType, EmployeeStatus } from '@prisma/client';
-
-import * as nodemailer from 'nodemailer';
 import { addDays, startOfDay, endOfDay } from 'date-fns';
-
-
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.ethereal.email',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS
-  }
-});
+import { EmailService } from '../services/email.service';
 
 /**
  * Helper to get the exact start and end of a target date in the future
@@ -148,14 +136,19 @@ export const runExpiryChecks = async () => {
       const hrEmail = hrUser?.email || process.env.DEFAULT_HR_EMAIL;
 
       if (hrEmail) {
-        const emailBody = alerts.map(a => `- **${a.title}**: ${a.message}`).join('\n');
+        const emailBodyHtml = alerts.map(a => `<li><strong>${a.title}</strong>: ${a.message}</li>`).join('');
+        const html = `
+          <p>The following documents are expiring soon:</p>
+          <ul>${emailBodyHtml}</ul>
+          <p>Please take action accordingly.</p>
+        `;
         try {
-          await transporter.sendMail({
-            from: '"HRMS Expiry System" <noreply@hrms.com>',
-            to: hrEmail,
-            subject: `Daily Expiry Alerts for ${company.nameEn}`,
-            text: `The following documents are expiring soon:\n\n${emailBody}`
-          });
+          await EmailService.sendEmail(
+            company.id,
+            hrEmail,
+            `Daily Expiry Alerts for ${company.nameEn}`,
+            html
+          );
           console.log(`[Cron] Alert email sent to ${hrEmail}`);
         } catch (error) {
           console.error(`[Cron] Failed to send email to ${hrEmail}`, error);

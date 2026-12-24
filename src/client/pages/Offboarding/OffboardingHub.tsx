@@ -15,7 +15,7 @@ export default function OffboardingHub() {
   const { data: employees = [] } = useQuery({
     queryKey: ['employees'],
     queryFn: async () => {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees?limit=1000');
       // Only show active employees for initiation
       return res.data.data.filter((e: any) => e.status === 'ACTIVE');
     }
@@ -82,11 +82,20 @@ export default function OffboardingHub() {
   };
 
   const handleEdit = (record: any) => {
+    let rDate = '';
+    let lDate = '';
+    try {
+      if (record.resignationDate) rDate = format(new Date(record.resignationDate), 'yyyy-MM-dd');
+      if (record.lastWorkingDay) lDate = format(new Date(record.lastWorkingDay), 'yyyy-MM-dd');
+    } catch {
+      rDate = record.resignationDate ? String(record.resignationDate).split('T')[0] : '';
+      lDate = record.lastWorkingDay ? String(record.lastWorkingDay).split('T')[0] : '';
+    }
     setFormData({
-      employeeId: record.employeeId,
-      resignationDate: record.resignationDate.split('T')[0],
-      lastWorkingDay: record.lastWorkingDay.split('T')[0],
-      noticePeriodDays: record.noticePeriodDays || 30,
+      employeeId: record.employeeId || record.employee?.id || '',
+      resignationDate: rDate,
+      lastWorkingDay: lDate,
+      noticePeriodDays: Number(record.noticePeriodDays) || 30,
       reason: record.reason || ''
     });
     setEditingId(record.id);

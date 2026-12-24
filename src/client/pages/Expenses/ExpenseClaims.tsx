@@ -20,6 +20,9 @@ import { format } from "date-fns";
 export default function ExpenseClaims() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
   const [showIssueModal, setShowIssueModal] = useState(false);
   const [editExpense, setEditExpense] = useState<any>(null);
 
@@ -32,29 +35,28 @@ export default function ExpenseClaims() {
   });
 
   const {
-    data: rawExpenses = [],
+    data: responseData,
     isLoading,
     refetch,
   } = useQuery({
-    queryKey: ["expenses"],
+    queryKey: ["expenses", page, searchTerm, statusFilter, categoryFilter],
     queryFn: async () => {
-      const res = await api.get("/expenses");
-      return res.data.data;
+      const res = await api.get("/expenses", {
+        params: {
+          page,
+          limit: 10,
+          search: searchTerm || undefined,
+          status: statusFilter !== "ALL" ? statusFilter : undefined,
+          category: categoryFilter !== "ALL" ? categoryFilter : undefined,
+        },
+      });
+      return res.data;
     },
   });
 
-  const expenses = rawExpenses.filter(
-    (expense: any) =>
-      expense.employee?.firstName
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      expense.employee?.lastName
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      expense.employee?.empCode
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()),
-  );
+  const expenses = Array.isArray(responseData?.data) ? responseData.data : [];
+  const pagination = responseData?.pagination || { total: 0, page: 1, limit: 10, totalPages: 1 };
+  const metrics = responseData?.metrics || { pendingCount: 0, approvedTotal: 0, reimbursedMTD: 0, rejectionRate: 0 };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -117,25 +119,25 @@ export default function ExpenseClaims() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatusCard
           title="Pending Approvals"
-          value="14"
+          value={metrics.pendingCount.toString()}
           icon={Clock}
           variant="warning"
         />
         <StatusCard
           title="Approved (Awaiting Payout)"
-          value="QAR 8,250"
+          value={`QAR ${metrics.approvedTotal.toLocaleString()}`}
           icon={CheckCircle2}
           variant="primary"
         />
         <StatusCard
           title="Total Reimbursed (MTD)"
-          value="QAR 24,100"
+          value={`QAR ${metrics.reimbursedMTD.toLocaleString()}`}
           icon={Banknote}
           variant="success"
         />
         <StatusCard
           title="Rejection Rate"
-          value="4.2%"
+          value={`${metrics.rejectionRate}%`}
           icon={XCircle}
           variant="danger"
         />
@@ -154,20 +156,123 @@ export default function ExpenseClaims() {
               placeholder="Search by employee name or claim ID..."
               className="block w-full pl-10 pr-3 py-2 border border-border rounded-lg leading-5 bg-background text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary sm:text-sm"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
-          <div className="flex gap-2">
-            <button className="flex items-center px-3 py-2 border border-border rounded-lg text-sm font-medium text-foreground bg-background hover:bg-muted transition-colors">
-              <Filter className="h-4 w-4 mr-2 text-muted-foreground" />
-              Filter Status
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 border border-border rounded-lg text-sm font-medium text-foreground bg-background hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="ALL">All Categories</option>
+              <option value="Travel">Travel</option>
+              <option value="Meals & Entertainment">Meals & Entertainment</option>
+              <option value="Office Supplies">Office Supplies</option>
+              <option value="Medical">Medical</option>
+              <option value="Other">Other</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 border border-border rounded-lg text-sm font-medium text-foreground bg-background hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING_APPROVAL">Pending Approval</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PAID">Paid / Reimbursed</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-border">
+        {/* Mobile Cards View */}
+        <div className="sm:hidden divide-y divide-border">
+          {expenses.map((expense) => (
+            <div key={expense.id} className="p-3.5 space-y-2.5 bg-card">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="font-bold text-foreground text-xs font-mono">
+                    EXP-{expense.id.substring(0, 6)}
+                  </span>
+                  <div className="font-semibold text-foreground text-sm mt-0.5">
+                    {expense.employee?.firstName} {expense.employee?.lastName}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    {expense.employee?.empCode} • {expense.employee?.department}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="font-extrabold text-foreground font-mono text-sm">
+                    QAR {expense.amount.toLocaleString()}
+                  </div>
+                  <div className="mt-1">{getStatusBadge(expense.status)}</div>
+                </div>
+              </div>
+
+              <div className="text-xs p-2.5 rounded-lg bg-muted/40 space-y-1">
+                <span className="font-semibold text-foreground">{expense.category}: </span>
+                <span className="text-muted-foreground">{expense.description}</span>
+                {expense.receiptUrl && (
+                  <div className="pt-1">
+                    <span className="inline-flex items-center text-[10px] text-primary font-medium">
+                      <FileText className="w-3 h-3 mr-1" /> Receipt Attached
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground">
+                <span>Date: {format(new Date(expense.createdAt), "dd MMM yyyy")}</span>
+                <div className="flex items-center gap-1.5">
+                  {expense.status === "PENDING_APPROVAL" && (
+                    <>
+                      <button
+                        onClick={() => { setEditExpense(expense); setShowIssueModal(true); }}
+                        className="p-1 text-primary hover:bg-primary/10 rounded border border-border"
+                        title="Edit"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button className="text-emerald-600 hover:bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-xs font-semibold">
+                        Approve
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (confirm(`Delete this expense claim? This cannot be undone.`)) {
+                        deleteExpenseMutation.mutate(expense.id);
+                      }
+                    }}
+                    className="p-1 text-rose-500 hover:bg-rose-50 rounded border border-border"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {expenses.length === 0 && (
+            <div className="p-8 text-center text-muted-foreground text-xs">
+              No expense claims found.
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <table className="min-w-full divide-y divide-border min-w-[700px]">
             <thead className="bg-muted/50">
               <tr>
                 <th
@@ -296,6 +401,43 @@ export default function ExpenseClaims() {
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Dynamic Server-Side Pagination */}
+        <div className="bg-card px-4 py-3 border-t border-border flex items-center justify-between sm:px-6">
+          <div className="flex-1 flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Showing <span className="font-medium text-foreground">{pagination.total > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0}</span>{" "}
+                to <span className="font-medium text-foreground">{Math.min(pagination.page * pagination.limit, pagination.total)}</span> of{" "}
+                <span className="font-medium text-foreground">{pagination.total}</span> results
+              </p>
+            </div>
+            <div>
+              <nav
+                className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px"
+                aria-label="Pagination"
+              >
+                <button
+                  disabled={!pagination.hasPrevPage}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="relative inline-flex items-center px-3 py-1.5 rounded-l-md border border-border bg-background text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Previous
+                </button>
+                <span className="relative inline-flex items-center px-4 py-1.5 border border-border bg-primary text-sm font-medium text-primary-foreground">
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+                <button
+                  disabled={!pagination.hasNextPage}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="relative inline-flex items-center px-3 py-1.5 rounded-r-md border border-border bg-background text-sm font-medium text-muted-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                </button>
+              </nav>
+            </div>
+          </div>
         </div>
       </div>
 

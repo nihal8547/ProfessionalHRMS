@@ -18,7 +18,7 @@ export class DevicePushController {
       }
 
       // Check if device exists
-      const device = await prisma.biometricDevice.findUnique({ where: { serialNumber: sn } });
+      const device = await prisma.biometricDevice.findFirst({ where: { serialNumber: sn } });
       if (!device) {
         return res.status(401).send('UNKNOWN_DEVICE');
       }
@@ -44,7 +44,7 @@ export class DevicePushController {
         return res.status(200).send('OK');
       }
 
-      const device = await prisma.biometricDevice.findUnique({ where: { serialNumber: sn } });
+      const device = await prisma.biometricDevice.findFirst({ where: { serialNumber: sn } });
       if (!device) {
         return res.status(401).send('UNKNOWN_DEVICE');
       }

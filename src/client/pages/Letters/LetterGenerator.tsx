@@ -7,6 +7,7 @@ import { FileText, Printer, Search, FileSignature, Globe, Landmark, Languages } 
 import { format } from 'date-fns';
 import api from '@/lib/api';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { useAuth } from '@/context/AuthContext';
 
 type LetterType = 'SALARY_CERTIFICATE' | 'NOC_DRIVING' | 'NOC_VISA' | 'EXPERIENCE_CERT';
 type Language = 'EN' | 'AR' | 'BILINGUAL';
@@ -23,6 +24,7 @@ export default function LetterGenerator() {
     defaultValues: { employeeId: '' }
   });
 
+  const { user } = useAuth();
   const selectedEmployeeId = watch('employeeId');
   const [letterType, setLetterType] = useState<LetterType>('SALARY_CERTIFICATE');
   const [language, setLanguage] = useState<Language>('BILINGUAL');
@@ -32,7 +34,7 @@ export default function LetterGenerator() {
   const { data: employees = [], isLoading: isLoadingEmployees } = useQuery({
     queryKey: ['employees', 'active'],
     queryFn: async () => {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees?limit=1000');
       return res.data.data;
     }
   });
@@ -123,7 +125,7 @@ export default function LetterGenerator() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 print:block print:m-0 print:p-0">
         
         <div className="xl:col-span-4 space-y-6 print:hidden">
           
@@ -219,9 +221,9 @@ export default function LetterGenerator() {
         </div>
 
         {/* Right Preview Panel - The actual Document */}
-        <div className="xl:col-span-8">
+        <div className="xl:col-span-8 print:w-full print:m-0 print:p-0 print:block">
           {employee ? (
-            <div className="bg-white text-black p-10 md:p-14 min-h-[1056px] w-full max-w-[794px] mx-auto rounded-none md:rounded-xl shadow-lg border border-border print:border-none print:shadow-none print:m-0 print:w-full print:p-0 print:absolute print:left-0 print:top-0">
+            <div className="bg-white text-black p-10 md:p-14 min-h-[1056px] w-full max-w-[794px] mx-auto rounded-none md:rounded-xl shadow-lg border border-border print:border-none print:shadow-none print:m-0 print:w-full print:p-0 print:static print:max-w-none print:min-h-0 print-document-sheet" id="printable-letter">
               
               {/* Document Header */}
               {settings?.documentHeader ? (
@@ -229,22 +231,32 @@ export default function LetterGenerator() {
                   <img src={settings.documentHeader} alt="Company Header" className="w-full max-h-40 object-contain object-top" />
                 </div>
               ) : (
-                <div className="flex justify-between items-center border-b-2 border-gray-800 pb-6 mb-10">
-                  <div className="text-left">
-                    <h2 className="text-2xl font-black text-blue-900 tracking-tight">
-                      {settings?.companyNameEn || settings?.nameEn || 'ALFA HOLDING W.L.L.'}
-                    </h2>
-                    <p className="text-xs text-gray-500 mt-1">
-                      C.R. No: {settings?.crNumber || '12345'} | Est. ID: {settings?.computerCardNumber || settings?.establishmentCard || '67890'}
-                    </p>
-                    <p className="text-xs text-gray-500">State of Qatar</p>
+                <div className="flex justify-between items-center border-b-2 border-gray-800 pb-6 mb-10 gap-4">
+                  <div className="flex items-center gap-4">
+                    {(settings?.logoUrl || user?.company?.logoUrl) && (
+                      <div className="h-16 w-16 rounded-xl border border-gray-200 p-1 flex items-center justify-center shrink-0 bg-white shadow-xs">
+                        <img src={settings?.logoUrl || user?.company?.logoUrl} alt="Company Logo" className="h-full w-full object-contain" />
+                      </div>
+                    )}
+                    <div className="text-left">
+                      <h2 className="text-2xl font-black text-blue-900 tracking-tight uppercase">
+                        {settings?.companyNameEn || settings?.nameEn || user?.company?.nameEn || 'COMPANY NAME'}
+                      </h2>
+                      <p className="text-xs text-gray-500 mt-1">
+                        C.R. No: {settings?.crNumber || user?.company?.crNumber || 'N/A'} | Est. ID: {settings?.computerCardNumber || settings?.establishmentCard || user?.company?.establishmentCard || 'N/A'}
+                      </p>
+                      {(settings?.molEmployerId || user?.company?.molId) && (
+                        <p className="text-xs text-gray-500">MOL ID: {settings?.molEmployerId || user?.company?.molId}</p>
+                      )}
+                      <p className="text-xs text-gray-500">State of Qatar</p>
+                    </div>
                   </div>
                   <div className="text-right" dir="rtl">
                     <h2 className="text-2xl font-black text-blue-900 font-arabic">
-                      {settings?.companyNameAr || settings?.nameAr || 'شركة ألفا القابضة ذ.م.م'}
+                      {settings?.companyNameAr || settings?.nameAr || user?.company?.nameAr || ''}
                     </h2>
                     <p className="text-xs text-gray-500 mt-1 font-arabic">
-                      س.ت: {settings?.crNumber || '١٢٣٤٥'} | قيد منشأة: {settings?.computerCardNumber || settings?.establishmentCard || '٦٧٨٩٠'}
+                      س.ت: {settings?.crNumber || user?.company?.crNumber || 'N/A'} | قيد منشأة: {settings?.computerCardNumber || settings?.establishmentCard || user?.company?.establishmentCard || 'N/A'}
                     </p>
                     <p className="text-xs text-gray-500 font-arabic">دولة قطر</p>
                   </div>

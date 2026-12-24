@@ -6,6 +6,13 @@ import { createEmployeeSchema, updateEmployeeSchema, addDocumentSchema, getEmplo
 
 const router = Router();
 
+// Public route for employee self-registration
+router.post(
+  '/public-register/:companyId',
+  validate(createEmployeeSchema),
+  EmployeeController.publicRegisterEmployee
+);
+
 // Apply auth to all routes in this file
 router.use(requireAuth);
 
@@ -47,6 +54,12 @@ router.post(
   requirePermission('documents', 'write'),
   validate(addDocumentSchema),
   EmployeeController.addDocument
+);
+
+router.delete(
+  '/:id',
+  requirePermission('employees', 'write'),
+  EmployeeController.deleteEmployee
 );
 
 export default router;

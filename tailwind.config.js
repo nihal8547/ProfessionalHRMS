@@ -11,6 +11,16 @@ module.exports = {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
+        canvas: "hsl(var(--app-canvas))",
+        surface: "hsl(var(--app-surface))",
+        sidebar: "hsl(var(--sidebar-bg))",
+        brand: {
+          orange: "hsl(var(--brand-orange))",
+          blue: "hsl(var(--accent-blue))",
+          magenta: "hsl(var(--accent-magenta))",
+          indigo: "hsl(var(--accent-indigo))",
+          green: "hsl(var(--accent-green))",
+        },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

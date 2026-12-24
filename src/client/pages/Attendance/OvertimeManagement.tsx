@@ -145,7 +145,7 @@ export default function OvertimeManagement() {
         </div>
         
         <Button 
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => { setEditOvertime(null); setIsModalOpen(true); }}
           className="shadow-sm"
         >
           <Plus className="w-4 h-4 mr-2" />
@@ -193,10 +193,15 @@ export default function OvertimeManagement() {
 
       <OvertimeRequestModal 
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        initialData={editOvertime}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditOvertime(null);
+        }}
         onSuccess={() => {
           refetch();
           queryClient.invalidateQueries({ queryKey: ['payroll'] });
+          setEditOvertime(null);
         }}
       />
     </div>

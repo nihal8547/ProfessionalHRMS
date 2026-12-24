@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Settings, Building2, Landmark, Clock, Save, ShieldAlert, Sun, Moon, Image as ImageIcon, Upload } from 'lucide-react';
+import { 
+  Settings, Building2, Landmark, Clock, Save, ShieldAlert, 
+  Sun, Moon, Image as ImageIcon, Upload, CreditCard, 
+  CheckCircle2, ArrowRight, Sparkles, Users, AlertCircle, Phone, Mail 
+} from 'lucide-react';
+import { format } from 'date-fns';
 import api from '@/lib/api';
 
 const companySettingsSchema = z.object({
@@ -33,6 +39,7 @@ const companySettingsSchema = z.object({
   // Document Templates
   documentHeader: z.string().optional(),
   documentFooter: z.string().optional(),
+  logoUrl: z.string().optional().or(z.literal('')),
 });
 
 type SettingsFormValues = z.infer<typeof companySettingsSchema>;
@@ -68,10 +75,24 @@ export default function CompanySettings() {
           standardOtMultiplier: 1.25,
           holidayOtMultiplier: 1.50,
           documentHeader: '',
-          documentFooter: ''
+          documentFooter: '',
+          logoUrl: ''
         };
       }
     }
+  });
+
+  const { data: subData } = useQuery({
+    queryKey: ['saas-subscription'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/saas/subscription');
+        return res.data?.data;
+      } catch (e) {
+        return null;
+      }
+    },
+    refetchInterval: 10000
   });
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors } } = useForm<SettingsFormValues>({
@@ -81,21 +102,35 @@ export default function CompanySettings() {
 
   useEffect(() => {
     if (settings) {
-      reset(settings);
+      const formatDate = (val: any) => {
+        if (!val) return '';
+        try {
+          return format(new Date(val), 'yyyy-MM-dd');
+        } catch {
+          return String(val).split('T')[0];
+        }
+      };
+
+      reset({
+        ...settings,
+        crExpiry: formatDate(settings.crExpiry),
+        computerCardExpiry: formatDate(settings.computerCardExpiry),
+        baladiyaExpiry: formatDate(settings.baladiyaExpiry)
+      });
     }
   }, [settings, reset]);
 
   const updateMutation = useMutation({
     mutationFn: async (data: SettingsFormValues) => {
-      // Mocking the API put
       return api.put('/company/settings', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['companySettings'] });
+      queryClient.invalidateQueries({ queryKey: ['authMe'] });
       alert('Company Settings successfully updated!');
     },
-    onError: () => {
-      alert('Settings saved locally. (API endpoint not fully integrated yet)');
+    onError: (err: any) => {
+      alert(err.response?.data?.message || 'Failed to update company settings. Please verify input data.');
     }
   });
 
@@ -109,8 +144,9 @@ export default function CompanySettings() {
   const summerBan = watch('summerBanActive');
   const documentHeader = watch('documentHeader');
   const documentFooter = watch('documentFooter');
+  const logoUrl = watch('logoUrl');
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'documentHeader' | 'documentFooter') => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'documentHeader' | 'documentFooter' | 'logoUrl') => {
     const file = e.target.files?.[0];
     if (file) {
       try {
@@ -142,9 +178,16 @@ export default function CompanySettings() {
     );
   }
 
+  const currentPlan = subData?.plan;
+  const isSuspended = subData?.status === 'SUSPENDED' || subData?.isSuspended;
+  const isExpired = subData?.status === 'EXPIRED' || subData?.isExpired;
+  const isTrial = subData?.status === 'TRIALING' || subData?.isTrial;
+  const activeEmp = subData?.activeEmployeesCount ?? 0;
+  const quotaEmp = subData?.employeeQuota ?? currentPlan?.maxEmployees ?? 20;
+
   return (
-    <div className="space-y-6 max-w-5xl">
-      <div className="mb-8 mt-4">
+    <div className="space-y-6 max-w-5xl p-6">
+      <div className="mb-6 mt-4">
         <h1 className="text-2xl font-bold text-foreground flex items-center">
           <Settings className="h-6 w-6 mr-2 text-primary" />
           Company Settings & Configuration
@@ -154,16 +197,202 @@ export default function CompanySettings() {
         </p>
       </div>
 
+      {/* SaaS Subscription & License Card */}
+      <div className={`rounded-2xl border p-5 sm:p-6 shadow-sm transition-all ${
+        isSuspended 
+          ? 'bg-rose-500/10 border-rose-500/40 ring-1 ring-rose-500/20' 
+          : isExpired
+          ? 'bg-amber-500/10 border-amber-500/30'
+          : 'bg-card border-border'
+      }`}>
+        {isSuspended ? (
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="h-10 w-10 rounded-xl bg-rose-500/20 text-rose-500 flex items-center justify-center shrink-0 border border-rose-500/30">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-rose-600 dark:text-rose-400 text-sm">
+                    Workspace Access Suspended by Platform Administration
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-500 text-white font-extrabold uppercase animate-pulse">
+                    SUSPENDED
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Your organization's subscription has been suspended. Please contact Webbea SaaS Operations (+974 30954643 / info@webbea.qa) to restore full platform functionality.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href="tel:+97430954643"
+                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+              >
+                <Phone className="h-3.5 w-3.5" /> Call +974 30954643
+              </a>
+              <Link
+                to="/settings/billing"
+                className="px-3.5 py-2 bg-muted hover:bg-muted/80 text-foreground border border-border rounded-xl text-xs font-semibold transition-all"
+              >
+                Billing Details
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="flex items-start gap-4">
+              <div className="h-11 w-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Subscription Tier:
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold border ${
+                    currentPlan?.code === 'ENTERPRISE'
+                      ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                      : currentPlan?.code === 'GROWTH'
+                      ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                      : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                  }`}>
+                    {currentPlan?.nameEn || 'Growth Plan'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    isTrial 
+                      ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' 
+                      : isExpired 
+                      ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' 
+                      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                  }`}>
+                    {subData?.status || 'ACTIVE'}
+                    {isTrial && subData?.daysRemaining ? ` (${subData.daysRemaining}d trial left)` : ''}
+                  </span>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-primary" />
+                    <span>Seats: <strong>{activeEmp} / {quotaEmp}</strong> employees</span>
+                  </div>
+                  <span>•</span>
+                  <div>
+                    Valid Through: <strong>{subData?.currentPeriodEnd ? new Date(subData.currentPeriodEnd).toLocaleDateString() : 'Active'}</strong>
+                  </div>
+                  {currentPlan?.allowedModules && (
+                    <>
+                      <span>•</span>
+                      <div className="flex items-center gap-1">
+                        {currentPlan.allowedModules.map((m: string) => (
+                          <span key={m} className="px-1.5 py-0.5 bg-muted rounded text-[10px] font-medium text-foreground">
+                            {m}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              to="/settings/billing"
+              className="px-4 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shrink-0"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>Subscription & Billing</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+      </div>
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
         
         {/* SECTION 1: Company Profile & Registration */}
         <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-muted/30 px-8 py-5 border-b border-border flex items-center">
-            <Building2 className="h-5 w-5 mr-2 text-primary" />
-            <h2 className="font-semibold text-lg">Official Registration & Compliance (Qatar Gov)</h2>
+          <div className="bg-muted/30 px-8 py-5 border-b border-border flex items-center justify-between">
+            <div className="flex items-center">
+              <Building2 className="h-5 w-5 mr-2 text-primary" />
+              <h2 className="font-semibold text-lg">Official Registration & Compliance (Qatar Gov)</h2>
+            </div>
+            {logoUrl && (
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium">Logo Configured:</span>
+                <div className="h-7 w-7 rounded-lg bg-card border border-border p-0.5 flex items-center justify-center overflow-hidden">
+                  <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" />
+                </div>
+              </div>
+            )}
           </div>
           <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
             
+            {/* Company Logo Upload & Live Preview Card */}
+            <div className="col-span-1 md:col-span-2 p-5 rounded-2xl bg-muted/20 border border-border/80 flex flex-col sm:flex-row items-center justify-between gap-5">
+              <div className="flex items-center gap-4 w-full sm:w-auto">
+                <div className="relative h-20 w-20 rounded-2xl bg-card border-2 border-border shadow-sm flex items-center justify-center overflow-hidden shrink-0 group">
+                  {logoUrl ? (
+                    <img 
+                      src={logoUrl} 
+                      alt="Company Logo" 
+                      className="h-full w-full object-contain p-2" 
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-muted-foreground/60">
+                      <Building2 className="h-8 w-8 mb-1 text-muted-foreground/50" />
+                      <span className="text-[9px] font-bold uppercase tracking-wider">No Logo</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-bold text-foreground">Official Company Logo</h3>
+                    {logoUrl ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> Active
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        Recommended
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5 max-w-lg leading-relaxed">
+                    Displayed on Digital Corporate ID Cards, Official Letters & NOCs, Payslips, and System Brand Headers.
+                  </p>
+                  <p className="text-[11px] text-muted-foreground/75 font-mono mt-1">
+                    PNG, SVG, or JPG (Square or Horizontal recommended, transparent background)
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+                <label className="flex-1 sm:flex-initial px-4 py-2.5 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl text-xs font-bold cursor-pointer transition-all shadow-xs flex items-center justify-center gap-1.5 text-center">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{logoUrl ? 'Change Logo' : 'Upload Logo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleFileUpload(e, 'logoUrl')}
+                  />
+                </label>
+
+                {logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setValue('logoUrl', '', { shouldDirty: true })}
+                    className="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 rounded-xl text-xs font-bold transition-all"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="space-y-1">
               <label className="text-sm font-medium">Company Legal Name (English)</label>
               <input type="text" {...register('companyNameEn')} className="w-full px-3 py-2 border rounded-md" />

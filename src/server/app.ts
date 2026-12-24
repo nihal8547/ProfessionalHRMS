@@ -33,10 +33,20 @@ import offboardingRoutes from './routes/offboarding.routes';
 import publicRoutes from './routes/public.routes';
 import uploadRoutes from './routes/upload.routes';
 import userRoutes from './routes/user.routes';
+import reportRoutes from './routes/report.routes';
+import advancedReportRoutes from './routes/advanced-report.routes';
+import vacancyRoutes from './routes/vacancy.routes';
+import alertRoutes from './routes/alert.routes';
+import saasRoutes from './routes/saas.routes';
+import realtimeRoutes from './routes/realtime.routes';
+import devRoutes from './routes/dev.routes';
 import { initExpiryCronJob } from './jobs/expiry-alert.job';
 import { initDeviceSyncCronJob } from './jobs/device-sync.job';
 
 const app = express();
+
+// Enable trust proxy for Nginx reverse-proxy deployment
+app.set('trust proxy', 1);
 
 // Middlewares
 app.use(express.json({ limit: '10mb' }));
@@ -51,7 +61,7 @@ app.use(helmet({
       scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'", "http://localhost:*", "ws://localhost:*"],
+      connectSrc: ["'self'", "http://localhost:*", "ws://localhost:*", "ws:", "wss:", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       upgradeInsecureRequests: null,
     },
@@ -77,18 +87,11 @@ app.get('/health', (req, res) => {
 app.use('/api/v1/public', publicRoutes);
 
 // API Routes
-// No alert unread count endpoint needed for now, handled via WS or we can add it later
-
-// Rate Limiter for Auth Routes
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 20, // limit each IP to 20 requests per windowMs
-  message: 'Too many login attempts from this IP, please try again after 15 minutes',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
-app.use('/api/v1/auth', authLimiter, authRoutes);
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/alerts', alertRoutes);
+app.use('/api/v1/reports', reportRoutes);
+app.use('/api/v1/advanced-reports', advancedReportRoutes);
+app.use('/api/v1/vacancies', vacancyRoutes);
 app.use('/api/v1/employees', employeeRoutes);
 app.use('/api/v1/payroll', payrollRoutes);
 app.use('/api/v1/attendance', attendanceRoutes);
@@ -112,18 +115,46 @@ app.use('/api/v1/performance', performanceRoutes);
 app.use('/api/v1/offboarding', offboardingRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/users', userRoutes);
-
-// Error Handling Middleware (must be the last middleware for API)
-app.use(errorHandler);
+app.use('/api/v1/saas', saasRoutes);
+app.use('/api/v1/realtime', realtimeRoutes);
+app.use('/api/v1/dev', devRoutes);
 
 // Serve uploaded files statically
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+// 404 handler for unmatched API routes (prevents returning SPA HTML on missing API endpoints)
+app.all('/api/*', (req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `API endpoint ${req.method} ${req.originalUrl} not found`
+  });
+});
+
+// Error Handling Middleware (must be after API routes and 404 handler)
+app.use(errorHandler);
+
 // Serve static frontend files in production
 if (env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, '../../dist')));
+  const distPath = path.join(__dirname, '../../dist');
+  
+  // Cache hashed assets long term
+  app.use('/assets', express.static(path.join(distPath, 'assets'), {
+    maxAge: '1y',
+    immutable: true
+  }));
+
+  // Serve other root static files (manifest, favicon, sw.js) - index: false so index.html is not cached
+  app.use(express.static(distPath, {
+    index: false,
+    maxAge: '1h'
+  }));
+
+  // Never cache index.html so browser always fetches the latest chunk hashes
   app.get('*', (req, res) => {
-    res.sendFile(path.join(__dirname, '../../dist/index.html'));
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.sendFile(path.join(distPath, 'index.html'));
   });
 }
 

@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import bcrypt from 'bcryptjs';
+import { RoleService } from '../services/role.service';
+import '../middlewares/auth.middleware';
 
 const userSelectSafe = {
   id: true,
@@ -25,10 +27,22 @@ const userSelectSafe = {
 
 export const getUsers = async (req: Request, res: Response) => {
   try {
-    const companyId = req.user!.companyId;
+    const isSuperAdmin = (req as any).user?.isSuperAdmin || (req as any).user?.companyId === 'PLATFORM_SUPER_ADMIN';
+    const companyId = (req as any).user!.companyId;
+
+    // Filter out Developer/SuperAdmin accounts so they never surface in public/user lists
+    const where: any = {
+      email: {
+        notIn: ['admin@webbea.qa', 'developer@webbea.qa']
+      }
+    };
+
+    if (!isSuperAdmin || (companyId && companyId !== 'PLATFORM_SUPER_ADMIN')) {
+      where.companyId = companyId;
+    }
 
     const users = await prisma.user.findMany({
-      where: { companyId },
+      where,
       select: userSelectSafe,
       orderBy: { createdAt: 'desc' }
     });
@@ -42,7 +56,8 @@ export const getUsers = async (req: Request, res: Response) => {
 
 export const createUser = async (req: Request, res: Response) => {
   try {
-    const companyId = req.body.companyId || req.user!.companyId;
+    const isSuperAdmin = (req as any).user?.isSuperAdmin || (req as any).user?.companyId === 'PLATFORM_SUPER_ADMIN';
+    const companyId = (isSuperAdmin && req.body.companyId) ? req.body.companyId : (req as any).user!.companyId;
     const { email, password, roleId, isActive } = req.body;
     
     const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -52,11 +67,19 @@ export const createUser = async (req: Request, res: Response) => {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    let finalRoleId = roleId || null;
+    if (!finalRoleId && companyId && companyId !== 'PLATFORM_SUPER_ADMIN') {
+      const defaultRole = await RoleService.getDefaultEmployeeRole(companyId);
+      if (defaultRole) {
+        finalRoleId = defaultRole.id;
+      }
+    }
+
     const user = await prisma.user.create({
       data: {
         email,
         password: hashedPassword,
-        roleId: roleId || null,
+        roleId: finalRoleId,
         companyId,
         isActive: isActive !== undefined ? isActive : true
       } as any,
@@ -73,7 +96,7 @@ export const createUser = async (req: Request, res: Response) => {
 export const updateUser = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const companyId = req.user!.companyId;
+    const companyId = (req as any).user!.companyId;
     const { roleId, isActive } = req.body;
 
     // Verify user belongs to same company
@@ -103,7 +126,7 @@ export const updateUser = async (req: Request, res: Response) => {
 export const resetPassword = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const companyId = req.user!.companyId;
+    const companyId = (req as any).user!.companyId;
     const { password } = req.body;
 
     if (!password || password.length < 6) {
@@ -129,5 +152,31 @@ export const resetPassword = async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Error resetting password:', error);
     res.status(500).json({ error: 'Failed to reset password' });
+  }
+};
+
+export const deleteUser = async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const isSuperAdmin = (req as any).user?.isSuperAdmin || (req as any).user?.companyId === 'PLATFORM_SUPER_ADMIN';
+    const companyId = (req as any).user!.companyId;
+    const currentUserId = (req as any).user!.id;
+
+    if (id === currentUserId) {
+      return res.status(400).json({ error: 'You cannot delete your own account' });
+    }
+
+    const existing = await prisma.user.findFirst({
+      where: isSuperAdmin && companyId === 'PLATFORM_SUPER_ADMIN' ? { id } : { id, companyId }
+    });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found in your company' });
+    }
+
+    await prisma.user.delete({ where: { id } });
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    res.status(500).json({ error: 'Failed to delete user' });
   }
 };

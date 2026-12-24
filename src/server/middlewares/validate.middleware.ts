@@ -12,9 +12,14 @@ export const validate = (schema: AnyZodObject) => {
       next();
     } catch (error) {
       if (error instanceof ZodError) {
+        const errorMessages = error.errors.map(e => {
+          const field = e.path.filter(p => p !== 'body' && p !== 'query' && p !== 'params').join('.');
+          return field ? `${field}: ${e.message}` : e.message;
+        }).join(', ');
+
         return res.status(400).json({
           success: false,
-          message: 'Validation failed',
+          message: errorMessages || 'Validation failed. Please verify your inputs.',
           errors: error.errors,
         });
       }

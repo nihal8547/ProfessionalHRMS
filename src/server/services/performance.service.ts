@@ -77,6 +77,26 @@ export class PerformanceService {
     });
   }
 
+  // Templates
+  public static async createTemplate(companyId: string, data: any) {
+    return prisma.performanceTemplate.create({
+      data: {
+        companyId,
+        name: data.name,
+        description: data.description,
+        department: data.department,
+        questions: data.questions
+      }
+    });
+  }
+
+  public static async getTemplates(companyId: string) {
+    return prisma.performanceTemplate.findMany({
+      where: { companyId },
+      orderBy: { createdAt: 'desc' }
+    });
+  }
+
   // Performance Appraisals
   public static async createAppraisal(companyId: string, reviewerId: string, data: any) {
     const employee = await prisma.employee.findFirst({
@@ -90,9 +110,44 @@ export class PerformanceService {
       data: {
         employeeId: data.employeeId,
         reviewerId,
+        templateId: data.templateId,
         reviewPeriod: data.reviewPeriod,
-        rating: data.rating,
-        comments: data.comments
+        dueDate: data.dueDate ? new Date(data.dueDate) : null,
+        status: 'SELF_EVALUATION_PENDING'
+      }
+    });
+  }
+
+  public static async submitSelfEvaluation(companyId: string, appraisalId: string, selfEvaluation: any) {
+    const appraisal = await prisma.performanceAppraisal.findFirst({
+      where: { id: appraisalId, employee: { companyId } }
+    });
+    if (!appraisal) throw new AppError('Appraisal not found', 404);
+
+    return prisma.performanceAppraisal.update({
+      where: { id: appraisalId },
+      data: {
+        selfEvaluation,
+        selfEvaluatedAt: new Date(),
+        status: 'MANAGER_EVALUATION_PENDING'
+      }
+    });
+  }
+
+  public static async submitManagerEvaluation(companyId: string, appraisalId: string, managerEvaluation: any, rating: number, comments: string) {
+    const appraisal = await prisma.performanceAppraisal.findFirst({
+      where: { id: appraisalId, employee: { companyId } }
+    });
+    if (!appraisal) throw new AppError('Appraisal not found', 404);
+
+    return prisma.performanceAppraisal.update({
+      where: { id: appraisalId },
+      data: {
+        managerEvaluation,
+        rating,
+        comments,
+        managerEvaluatedAt: new Date(),
+        status: 'COMPLETED'
       }
     });
   }
@@ -102,24 +157,8 @@ export class PerformanceService {
       where: {
         employee: { companyId }
       },
-      include: { employee: true },
+      include: { employee: true, template: true },
       orderBy: { createdAt: 'desc' }
-    });
-  }
-
-  public static async updateAppraisal(companyId: string, appraisalId: string, data: any) {
-    const appraisal = await prisma.performanceAppraisal.findFirst({
-      where: { id: appraisalId, employee: { companyId } }
-    });
-    if (!appraisal) throw new AppError('Appraisal not found', 404);
-
-    return prisma.performanceAppraisal.update({
-      where: { id: appraisalId },
-      data: {
-        reviewPeriod: data.reviewPeriod,
-        rating: data.rating,
-        comments: data.comments
-      }
     });
   }
 

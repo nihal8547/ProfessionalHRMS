@@ -53,10 +53,10 @@ export default function WPSGeneratorModal({ isOpen, onClose, month }: WPSModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="bg-card w-full max-w-4xl rounded-xl border border-border shadow-lg flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <div className="flex items-center text-xl font-semibold">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-background/80 backdrop-blur-sm">
+      <div className="bg-card w-full max-w-4xl rounded-t-2xl sm:rounded-xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
+          <div className="flex items-center text-lg sm:text-xl font-semibold">
             <FileText className="h-5 w-5 mr-2 text-primary" />
             WPS SIF Generator - {month}
           </div>
@@ -105,7 +105,7 @@ export default function WPSGeneratorModal({ isOpen, onClose, month }: WPSModalPr
 
           {sifContent && (
             <div className="flex flex-col space-y-4">
-              <div className="flex justify-between items-end">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 sm:gap-0">
                 <div>
                   <h4 className="font-semibold text-green-600 dark:text-green-400 flex items-center">
                     <CheckCircle2 className="h-4 w-4 mr-1.5" /> Validation Passed
@@ -114,7 +114,7 @@ export default function WPSGeneratorModal({ isOpen, onClose, month }: WPSModalPr
                 </div>
                 <button 
                   onClick={handleDownload}
-                  className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors flex items-center shadow-sm"
+                  className="w-full sm:w-auto justify-center px-4 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center shadow-sm font-medium"
                 >
                   <Download className="h-4 w-4 mr-2" /> Download .SIF
                 </button>

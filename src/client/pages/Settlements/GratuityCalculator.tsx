@@ -1,11 +1,15 @@
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Calculator, Download, Calendar, User, Search, FileSignature } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Calculator, Download, Calendar, User, Search, FileSignature, CheckCircle2, Loader2 } from 'lucide-react';
 import { differenceInDays, differenceInYears, differenceInMonths } from 'date-fns';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 
 export default function GratuityCalculator() {
+  const queryClient = useQueryClient();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+  const [settlementType, setSettlementType] = useState<'RESIGNED' | 'TERMINATED'>('RESIGNED');
+  const [isFinalizing, setIsFinalizing] = useState(false);
   
   // Manual Overrides or Auto-fill
   const [joiningDate, setJoiningDate] = useState('');
@@ -20,7 +24,7 @@ export default function GratuityCalculator() {
   const { data: employees } = useQuery({
     queryKey: ['employees', 'active'],
     queryFn: async () => {
-      const res = await api.get('/employees');
+      const res = await api.get('/employees?limit=1000');
       return res.data.data;
     }
   });
@@ -50,7 +54,30 @@ export default function GratuityCalculator() {
     }
   };
 
+  const { data: previewData, isLoading: isCalculatingPreview } = useQuery({
+    queryKey: ['settlementPreview', selectedEmployeeId, lastWorkingDate, unutilizedLeaveDays, noticePeriodPay, pendingDeductions],
+    queryFn: async () => {
+      if (!selectedEmployeeId || !lastWorkingDate) return null;
+      try {
+        const res = await api.post('/settlements/calculate-preview', {
+          employeeId: selectedEmployeeId,
+          lastWorkingDate,
+          unusedLeaveDays: Number(unutilizedLeaveDays) || 0,
+          noticePeriodPay: Number(noticePeriodPay) || 0,
+          deductions: Number(pendingDeductions) || 0
+        });
+        return res.data.data;
+      } catch {
+        return null;
+      }
+    },
+    enabled: !!selectedEmployeeId && !!lastWorkingDate
+  });
+
   const settlement = useMemo(() => {
+    if (previewData) {
+      return previewData;
+    }
     if (!joiningDate || !lastWorkingDate || !basicSalary) return null;
     
     const start = new Date(joiningDate);
@@ -58,22 +85,17 @@ export default function GratuityCalculator() {
     if (end <= start) return null;
 
     const totalDays = differenceInDays(end, start);
-    
     const years = differenceInYears(end, start);
     const months = differenceInMonths(end, start) % 12;
     const remainingDays = totalDays - Math.floor(years * 365.25) - Math.floor(months * 30.44);
-
     const dailyBasicWage = basicSalary / 30;
 
-    // Gratuity Eligibility: Minimum 1 year (365 days)
     let gratuityAmount = 0;
     if (totalDays >= 365) {
-      // 21 days basic wage per year, prorated to exact days
       gratuityAmount = (totalDays / 365.25) * 21 * dailyBasicWage;
     }
 
     const leaveEncashment = unutilizedLeaveDays * dailyBasicWage;
-    
     const netSettlement = gratuityAmount + leaveEncashment + Number(noticePeriodPay) - Number(pendingDeductions);
 
     return {
@@ -87,10 +109,59 @@ export default function GratuityCalculator() {
       pendingDeductions: Number(pendingDeductions),
       netSettlement
     };
-  }, [joiningDate, lastWorkingDate, basicSalary, unutilizedLeaveDays, noticePeriodPay, pendingDeductions]);
+  }, [previewData, joiningDate, lastWorkingDate, basicSalary, unutilizedLeaveDays, noticePeriodPay, pendingDeductions]);
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleFinalize = async () => {
+    if (!selectedEmployeeId) {
+      toast({
+        title: 'Validation Notice',
+        description: 'Please select an employee from the system before finalizing the settlement.',
+        type: 'info'
+      });
+      return;
+    }
+
+    if (!lastWorkingDate || !joiningDate) {
+      toast({
+        title: 'Validation Notice',
+        description: 'Please ensure both join date and last working date are specified.',
+        type: 'info'
+      });
+      return;
+    }
+
+    setIsFinalizing(true);
+    try {
+      await api.post('/settlements/finalize', {
+        employeeId: selectedEmployeeId,
+        lastWorkingDate,
+        unusedLeaveDays: unutilizedLeaveDays,
+        noticePeriodPay,
+        otherAdditions: 0,
+        deductions: pendingDeductions,
+        type: settlementType
+      });
+
+      queryClient.invalidateQueries({ queryKey: ['employees'] });
+      toast({
+        title: 'Settlement Finalized',
+        description: 'End of service settlement has been recorded in the database successfully.',
+        type: 'success'
+      });
+    } catch (err: any) {
+      console.error('Failed to finalize settlement', err);
+      toast({
+        title: 'Error',
+        description: err.response?.data?.message || 'Failed to finalize settlement record.',
+        type: 'error'
+      });
+    } finally {
+      setIsFinalizing(false);
+    }
   };
 
   return (
@@ -105,7 +176,7 @@ export default function GratuityCalculator() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 print:block print:m-0 print:p-0">
         
         {/* Left Col: Input Form */}
         <div className="lg:col-span-5 space-y-6 print:hidden">
@@ -203,13 +274,27 @@ export default function GratuityCalculator() {
                 className="w-full px-3 py-2 border border-red-200 rounded-md text-sm focus:border-red-500 focus:ring-red-500" 
               />
             </div>
+
+            <div>
+              <label className="text-sm font-medium mb-1 block">
+                Settlement Type / Status Update
+              </label>
+              <select 
+                value={settlementType}
+                onChange={(e: any) => setSettlementType(e.target.value)}
+                className="w-full px-3 py-2 border rounded-md text-sm bg-background"
+              >
+                <option value="RESIGNED">Resignation (استقالة)</option>
+                <option value="TERMINATED">Termination (إنهاء خدمة)</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {/* Right Col: Live Preview & Document */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 print:w-full print:m-0 print:p-0 print:block">
           {settlement ? (
-            <div className="bg-white text-black p-8 rounded-xl border border-border shadow-lg print:border-none print:shadow-none print:p-0 print:w-full print:absolute print:left-0 print:top-0 h-full flex flex-col justify-between">
+            <div className="bg-white text-black p-8 rounded-xl border border-border shadow-lg print:border-none print:shadow-none print:p-0 print:w-full print:static print:h-auto print:block print:max-w-none print-document-sheet" id="printable-settlement">
               
               <div>
                 {/* Document Header (from Settings) */}
@@ -222,24 +307,34 @@ export default function GratuityCalculator() {
                     />
                   </div>
                 ) : (
-                  <div className="flex justify-between items-center border-b-2 border-gray-800 pb-4 mb-6">
-                    <div className="text-left">
-                      <h2 className="text-2xl font-black text-blue-900 tracking-tight">
-                        {settings?.companyNameEn || settings?.nameEn || 'ALFA HOLDING W.L.L.'}
-                      </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        C.R. No: {settings?.crNumber || '12345'} | Est. ID: {settings?.computerCardNumber || settings?.establishmentCard || '67890'}
-                      </p>
-                      <p className="text-xs text-gray-500">State of Qatar</p>
+                  <div className="flex justify-between items-center border-b-2 border-gray-800 pb-4 mb-6 gap-4">
+                    <div className="flex items-center gap-4">
+                      {settings?.logoUrl && (
+                        <div className="h-16 w-16 rounded-xl border border-gray-200 p-1 flex items-center justify-center shrink-0 bg-white shadow-xs">
+                          <img src={settings.logoUrl} alt="Company Logo" className="h-full w-full object-contain" />
+                        </div>
+                      )}
+                      <div className="text-left">
+                        <h2 className="text-2xl font-black text-blue-900 tracking-tight uppercase">
+                          {settings?.companyNameEn || settings?.nameEn || 'COMPANY NAME'}
+                        </h2>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          C.R. No: {settings?.crNumber || 'N/A'} | Est. ID: {settings?.computerCardNumber || settings?.establishmentCard || 'N/A'}
+                        </p>
+                        {settings?.molEmployerId && (
+                          <p className="text-xs text-gray-500">MOL ID: {settings.molEmployerId}</p>
+                        )}
+                        <p className="text-xs text-gray-500">State of Qatar</p>
+                      </div>
                     </div>
                     <div className="text-right" dir="rtl">
-                      <h2 className="text-2xl font-black text-blue-900">
-                        {settings?.companyNameAr || settings?.nameAr || 'شركة ألفا القابضة ذ.م.م'}
+                      <h2 className="text-2xl font-black text-blue-900 font-arabic">
+                        {settings?.companyNameAr || settings?.nameAr || ''}
                       </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        س.ت: {settings?.crNumber || '١٢٣٤٥'} | قيد منشأة: {settings?.computerCardNumber || settings?.establishmentCard || '٦٧٨٩٠'}
+                      <p className="text-xs text-gray-500 mt-0.5 font-arabic">
+                        س.ت: {settings?.crNumber || 'N/A'} | قيد منشأة: {settings?.computerCardNumber || settings?.establishmentCard || 'N/A'}
                       </p>
-                      <p className="text-xs text-gray-500">دولة قطر</p>
+                      <p className="text-xs text-gray-500 font-arabic">دولة قطر</p>
                     </div>
                   </div>
                 )}
@@ -373,8 +468,20 @@ export default function GratuityCalculator() {
               <button onClick={handlePrint} className="flex items-center px-4 py-2 bg-secondary text-secondary-foreground border border-border rounded-md hover:bg-secondary/80 transition-colors shadow-sm font-medium">
                 <Download className="h-4 w-4 mr-2" /> Export PDF
               </button>
-              <button className="flex items-center px-6 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors shadow-sm font-medium">
-                <FileSignature className="h-4 w-4 mr-2" /> Save & Finalize
+              <button 
+                onClick={handleFinalize}
+                disabled={isFinalizing}
+                className="flex items-center px-6 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors shadow-sm font-medium disabled:opacity-70"
+              >
+                {isFinalizing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving...
+                  </>
+                ) : (
+                  <>
+                    <FileSignature className="h-4 w-4 mr-2" /> Save & Finalize
+                  </>
+                )}
               </button>
             </div>
           )}

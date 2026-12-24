@@ -16,18 +16,18 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', isLoading = false, children, disabled, ...props }, ref) => {
     const variants = {
-      primary: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm active:scale-[0.98]',
-      secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
-      outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
-      ghost: 'hover:bg-slate-100 text-slate-600',
-      destructive: 'bg-rose-600 text-white hover:bg-rose-700 shadow-sm active:scale-[0.98]'
+      primary: 'bg-primary text-primary-foreground hover:opacity-90 shadow-xs active:scale-[0.98]',
+      secondary: 'bg-muted text-foreground hover:bg-muted/80 border border-border',
+      outline: 'border border-border bg-card text-foreground hover:bg-muted/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]',
+      ghost: 'hover:bg-muted/60 text-muted-foreground hover:text-foreground',
+      destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-xs active:scale-[0.98]'
     };
 
     const sizes = {
-      sm: 'h-8 px-3 text-xs rounded-md',
+      sm: 'h-8 px-3 text-xs rounded-lg',
       md: 'h-9 px-4 text-sm rounded-lg',
-      lg: 'h-11 px-5 text-base rounded-lg',
-      icon: 'h-9 w-9 flex items-center justify-center rounded-lg'
+      lg: 'h-10 px-5 text-sm rounded-lg',
+      icon: 'h-8 w-8 flex items-center justify-center rounded-lg'
     };
 
     return (
@@ -35,14 +35,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={cn(
-          'inline-flex items-center justify-center font-medium transition-all focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
+          'inline-flex items-center justify-center font-medium transition-all focus:outline-none focus:ring-2 focus:ring-ring/20 disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
           variants[variant],
           sizes[size],
           className
         )}
         {...props}
       >
-        {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {isLoading && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
         {children}
       </button>
     );

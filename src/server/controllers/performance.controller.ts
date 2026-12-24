@@ -54,6 +54,27 @@ export class PerformanceController {
     }
   }
 
+  // Templates
+  public static async createTemplate(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const template = await PerformanceService.createTemplate(companyId, req.body);
+      res.status(201).json({ success: true, data: template });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async getTemplates(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const templates = await PerformanceService.getTemplates(companyId);
+      res.status(200).json({ success: true, data: templates });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   // Performance Appraisals
   public static async createAppraisal(req: Request, res: Response, next: NextFunction) {
     try {
@@ -61,6 +82,30 @@ export class PerformanceController {
       const reviewerId = req.user!.id;
       const appraisal = await PerformanceService.createAppraisal(companyId, reviewerId, req.body);
       res.status(201).json({ success: true, data: appraisal });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async submitSelfEvaluation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const { id } = req.params;
+      const { selfEvaluation } = req.body;
+      const appraisal = await PerformanceService.submitSelfEvaluation(companyId, id, selfEvaluation);
+      res.json({ success: true, data: appraisal });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async submitManagerEvaluation(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const { id } = req.params;
+      const { managerEvaluation, rating, comments } = req.body;
+      const appraisal = await PerformanceService.submitManagerEvaluation(companyId, id, managerEvaluation, rating, comments);
+      res.json({ success: true, data: appraisal });
     } catch (error) {
       next(error);
     }
@@ -75,15 +120,7 @@ export class PerformanceController {
     }
   }
 
-  static async updateAppraisal(req: Request, res: Response, next: NextFunction) {
-    try {
-      const { id } = req.params;
-      const appraisal = await PerformanceService.updateAppraisal(req.user!.companyId, id, req.body);
-      res.json({ success: true, data: appraisal });
-    } catch (error) {
-      next(error);
-    }
-  }
+
 
   static async deleteAppraisal(req: Request, res: Response, next: NextFunction) {
     try {

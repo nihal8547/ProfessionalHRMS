@@ -14,13 +14,15 @@ declare global {
       user?: {
         id: string;
         roleId: string | null;
+        role?: string;
         companyId: string;
+        isSuperAdmin?: boolean;
       };
     }
   }
 }
 
-export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -32,26 +34,72 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
       throw new AppError('Unauthorized', 401);
     }
 
-    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { id: string; roleId?: string; role?: string; companyId: string };
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as { 
+      id: string; 
+      roleId?: string; 
+      role?: string; 
+      companyId: string;
+      isSuperAdmin?: boolean;
+    };
     
-    // Incase of legacy tokens using enum role vs new tokens using roleId
+    if (!decoded.companyId) {
+      throw new AppError('Unauthorized: Missing tenant context', 401);
+    }
+
+    const isSuperAdmin = decoded.isSuperAdmin || decoded.role === 'SUPER_ADMIN' || decoded.companyId === 'PLATFORM_SUPER_ADMIN';
+    let effectiveCompanyId = decoded.companyId;
+
+    // Platform Super Admin / Developer can optionally scope into a specific company via header or query param
+    if (isSuperAdmin) {
+      const switchedCompanyId = (req.headers['x-company-id'] as string) || (req.query.companyId as string);
+      if (switchedCompanyId && switchedCompanyId !== 'ALL' && switchedCompanyId !== 'PLATFORM_SUPER_ADMIN') {
+        effectiveCompanyId = switchedCompanyId;
+      }
+    }
+
     req.user = {
       id: decoded.id,
       roleId: decoded.roleId || null,
-      companyId: decoded.companyId
+      role: decoded.role,
+      companyId: effectiveCompanyId,
+      isSuperAdmin
     };
+
+    // If company is SUSPENDED, block all requests except fetching subscription status
+    if (!req.user.isSuperAdmin && req.user.companyId !== 'PLATFORM_SUPER_ADMIN') {
+      const isCheckingSubscription = req.originalUrl?.includes('/saas/subscription') || req.originalUrl?.includes('/saas/plans');
+      if (!isCheckingSubscription) {
+        const sub = await prisma.subscription.findUnique({
+          where: { companyId: req.user.companyId },
+          select: { status: true }
+        });
+        if (sub && (sub.status as string) === 'SUSPENDED') {
+          return res.status(403).json({
+            success: false,
+            code: 'WORKSPACE_SUSPENDED',
+            message: 'This corporate workspace has been suspended by the platform administrator. Please contact info@webbea.qa or +974 30954643 to reactivate your access.'
+          });
+        }
+      }
+    }
+
     next();
   } catch (error) {
     next(new AppError('Unauthorized or invalid token', 401));
   }
 };
 
+export const requireSuperAdmin = (req: Request, res: Response, next: NextFunction) => {
+  if (!req.user || (!req.user.isSuperAdmin && req.user.role !== 'SUPER_ADMIN' && req.user.companyId !== 'PLATFORM_SUPER_ADMIN')) {
+    return next(new AppError('Forbidden: Requires Platform Super Admin privileges', 403));
+  }
+  next();
+};
+
 // Deprecated: keeping for backwards compatibility until all routes are updated
 export const requireRoles = (roles: string[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
-    // If it's a new token, they won't have req.user.role anymore, so we bypass or fail.
-    // Given the architecture transition, we should allow them through IF they have a roleId, 
-    // but ideally we just replace all requireRoles calls.
+    if (req.user?.isSuperAdmin) return next();
     if (!req.user || !req.user.roleId) {
       return next(new AppError('Forbidden: Insufficient privileges', 403));
     }
@@ -64,6 +112,11 @@ export const requirePermission = (moduleName: string, action: string) => {
     try {
       if (!req.user) {
         return next(new AppError('Unauthorized', 401));
+      }
+
+      // Super Admin bypasses all tenant permissions
+      if (req.user.isSuperAdmin || req.user.companyId === 'PLATFORM_SUPER_ADMIN') {
+        return next();
       }
 
       // If the JWT token is stale and doesn't have a roleId, fetch it fresh from the DB!

@@ -57,7 +57,8 @@ export class DBQueryService {
     
     const modelsWithDirectCompanyId = [
       'companyDocument', 'user', 'role', 'employee', 'payroll', 'biometricDevice',
-      'emailSetting', 'shift', 'rolePermission', 'candidate'
+      'emailSetting', 'shift', 'rolePermission', 'candidate', 'companyAsset',
+      'jobVacancy', 'reportTemplate', 'performanceTemplate', 'alertNotification'
     ];
     
     const modelsWithEmployeeCompanyId = [

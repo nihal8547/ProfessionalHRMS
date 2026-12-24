@@ -2,8 +2,12 @@ import { prisma } from '../lib/prisma';
 import { Router, Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 
+import { VacancyController } from '../controllers/vacancy.controller';
+
 const router = Router();
 
+// GET /api/v1/public/vacancies/:companyId
+router.get('/vacancies/:companyId', VacancyController.getPublicVacancies);
 
 // POST /api/v1/public/apply/:companyId
 router.post('/apply/:companyId', async (req: Request, res: Response, next: NextFunction) => {

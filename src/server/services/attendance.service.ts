@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
 import { differenceInMinutes, endOfMonth, isFriday } from 'date-fns';
+import { parsePaginationParams, buildPaginationMeta } from '../utils/query-builder';
 
 
 
@@ -102,28 +103,97 @@ export class AttendanceService {
     });
   }
 
-  public static async getDailyAttendance(companyId: string, dateStr: string) {
+  public static async getDailyAttendance(companyId: string, queryOrDate: any) {
+    const isQueryObj = typeof queryOrDate === 'object' && queryOrDate !== null;
+    const dateStr = isQueryObj ? queryOrDate.date : queryOrDate;
     const date = new Date(dateStr);
-    date.setUTCHours(0,0,0,0);
+    date.setUTCHours(0, 0, 0, 0);
 
-    const records = await prisma.attendanceRecord.findMany({
-      where: {
-        date,
-        employee: { companyId }
-      },
-      include: {
-        employee: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            empCode: true
+    const { page, limit, skip, take } = isQueryObj ? parsePaginationParams(queryOrDate, 50) : { page: 1, limit: 100, skip: 0, take: 100 };
+    const search = isQueryObj ? queryOrDate?.search?.trim() : undefined;
+    const department = isQueryObj ? queryOrDate?.department?.trim() : undefined;
+
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
+    const empScope = isSuper ? {} : { companyId };
+
+    const where: any = {
+      date,
+      employee: { ...empScope }
+    };
+
+    if (department && department !== 'ALL') {
+      where.employee.department = department;
+    }
+
+    if (search) {
+      where.employee.OR = [
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { empCode: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+
+    const [totalScheduled, allDailyRecords, totalMatching, paginatedRecords] = await Promise.all([
+      prisma.employee.count({ where: { ...empScope, status: 'ACTIVE' } }),
+      prisma.attendanceRecord.findMany({
+        where: { date, employee: empScope },
+        select: { checkIn: true, checkOut: true, overtimeHours: true }
+      }),
+      prisma.attendanceRecord.count({ where }),
+      prisma.attendanceRecord.findMany({
+        where,
+        include: {
+          employee: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              empCode: true,
+              department: true
+            }
           }
+        },
+        orderBy: { checkIn: 'asc' },
+        skip,
+        take
+      })
+    ]);
+
+    let onTime = 0;
+    let late = 0;
+    let totalOvertimeHours = 0;
+    const presentCount = allDailyRecords.filter(r => r.checkIn).length;
+
+    for (const rec of allDailyRecords) {
+      if (rec.checkIn) {
+        const checkInHour = rec.checkIn.getUTCHours();
+        const checkInMinute = rec.checkIn.getUTCMinutes();
+        const isLate = checkInHour > 8 || (checkInHour === 8 && checkInMinute > 15);
+        if (isLate) {
+          late++;
+        } else {
+          onTime++;
         }
       }
-    });
+      totalOvertimeHours += Number(rec.overtimeHours) || 0;
+    }
 
-    return records;
+    const absent = Math.max(0, totalScheduled - presentCount);
+
+    const metrics = {
+      onTime,
+      late,
+      absent,
+      presentCount,
+      totalScheduled,
+      overtimeHours: Number(totalOvertimeHours.toFixed(2))
+    };
+
+    return {
+      records: paginatedRecords,
+      pagination: buildPaginationMeta(totalMatching, page, limit),
+      metrics
+    };
   }
 
   public static async getMonthlySummary(companyId: string, employeeId: string, month: number, year: number) {

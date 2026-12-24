@@ -28,7 +28,7 @@ export class EmailService {
     };
   }
 
-  static async sendEmail(companyId: string, to: string, subject: string, html: string) {
+  static async sendEmail(companyId: string, to: string, subject: string, html: string, attachments?: any[]) {
     try {
       const { transporter, fromInfo } = await this.getTransporter(companyId);
 
@@ -37,6 +37,7 @@ export class EmailService {
         to,
         subject,
         html,
+        attachments,
       });
 
       console.log(`Email sent: ${info.messageId}`);
