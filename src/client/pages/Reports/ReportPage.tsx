@@ -34,7 +34,7 @@ export function ReportPage({ title, description, search, onSearch, searchPlaceho
         actions={
           <>
             <Button variant="ghost" onClick={onRefresh}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
-            <Link to="/reports/advanced" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><Mail className="h-4 w-4" />Schedule by email</Link>
+            <Link to="/reports/advanced" className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><Mail className="h-4 w-4" />Schedule by email</Link>
             <Button onClick={onExport} disabled={rows.length === 0}><Download className="mr-2 h-4 w-4" />Download Excel</Button>
           </>
         }

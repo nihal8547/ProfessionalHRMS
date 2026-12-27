@@ -246,7 +246,7 @@ export default function DutyScheduler() {
         actions={
           <>
             <Button variant="outline" onClick={copyLastWeek} isLoading={isCopying}>Copy last week</Button>
-            <Button variant="outline" onClick={() => { setEditingShift(null); setIsCreateModalOpen(true); }}><Plus className="h-[18px] w-[18px]" />New shift</Button>
+            <Button variant="outline" onClick={() => { setEditingShift(null); setIsCreateModalOpen(true); }}><Plus className="h-[1.125rem] w-[1.125rem]" />New shift</Button>
             <Button onClick={handleSave} isLoading={isSaving}>Save roster</Button>
           </>
         }
@@ -284,7 +284,7 @@ export default function DutyScheduler() {
             <table className="w-full min-w-[980px] table-fixed text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th scope="col" className="sticky left-0 z-10 w-[210px] bg-card py-2.5 pr-3 font-normal">Person</th>
+                  <th scope="col" className="sticky left-0 z-10 w-[13.125rem] bg-card py-2.5 pr-3 font-normal">Person</th>
                   {weekDays.map((day) => <th key={day.toISOString()} scope="col" className="px-1.5 py-2.5 font-normal">{format(day, 'EEE d')}</th>)}
                 </tr>
               </thead>
@@ -311,7 +311,7 @@ export default function DutyScheduler() {
                               onClick={() => setSelectedCell({ employeeId: emp.id, day, dateStr, assignment })}
                               style={shift ? { backgroundColor: `color-mix(in srgb, ${shift.colorCode} 22%, hsl(var(--card)))` } : undefined}
                               className={cn(
-                                'flex min-h-[52px] w-full flex-col items-center justify-center rounded-lg px-1 text-center hover:ring-2 hover:ring-primary',
+                                'flex min-h-[3.25rem] w-full flex-col items-center justify-center rounded-lg px-1 text-center hover:ring-2 hover:ring-primary',
                                 !shift && (assignment?.isOffDay ? 'bg-muted text-muted-foreground' : 'border border-dashed border-input text-muted-foreground')
                               )}
                             >

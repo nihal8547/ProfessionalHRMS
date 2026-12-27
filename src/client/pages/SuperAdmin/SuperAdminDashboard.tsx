@@ -294,7 +294,7 @@ export default function SuperAdminDashboard() {
   const isSuperAdmin = user?.role === 'SUPER_ADMIN' || (user as any)?.isSuperAdmin || user?.companyId === 'PLATFORM_SUPER_ADMIN';
   if (!isSuperAdmin) return <PlatformLogin />;
 
-  const item = 'flex min-h-[44px] shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium';
+  const item = 'flex min-h-[2.75rem] shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium';
   const nav = [
     { id: 'companies' as const, name: 'Companies', icon: Building2 },
     { id: 'health' as const, name: 'System health', icon: Activity }
@@ -302,7 +302,7 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
-      <aside className="flex shrink-0 flex-col bg-sidebar text-white md:sticky md:top-0 md:h-screen md:w-[264px]">
+      <aside className="flex shrink-0 flex-col bg-sidebar text-white md:sticky md:top-0 md:h-screen md:w-[16.5rem]">
         <div className="px-5 py-4"><Logo /></div>
         <Sadu height={8} />
         <nav aria-label="Platform" className="scrollbar-none flex gap-1 overflow-x-auto p-3 md:flex-1 md:flex-col">

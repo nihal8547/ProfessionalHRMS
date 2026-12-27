@@ -420,7 +420,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
             <Field label="Works from" error={errors.employeeCategory?.message as string}><select className={inputClass} {...register('employeeCategory')}><option value="Office">Office</option><option value="On-site">On site</option><option value="Remote">Remote</option><option value="Hybrid">Hybrid</option></select></Field>
             <Field label="Status" error={errors.status?.message as string}><select className={inputClass} {...register('status')}><option value="ACTIVE">Working</option><option value="ON_LEAVE">On leave</option><option value="PROBATION">On trial</option><option value="TERMINATED">Ended by company</option><option value="RESIGNED">Resigned</option></select></Field>
 
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-t border-border pt-4 text-sm sm:col-span-2">
+            <label className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 border-t border-border pt-4 text-sm sm:col-span-2">
               <input type="checkbox" {...register('createLogin')} className="h-5 w-5 rounded border-input accent-primary" />
               Let this person sign in to the app
             </label>
@@ -483,7 +483,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
 
 function FilePick({ label, onPick }: { label: string; onPick: (file: File) => void }) {
   return (
-    <label className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
+    <label className="inline-flex min-h-[2.875rem] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
       <Upload className="h-4 w-4" />{label}
       <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) onPick(file); }} />
     </label>

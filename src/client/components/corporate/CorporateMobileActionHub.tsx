@@ -81,7 +81,7 @@ export const CorporateMobileActionHub: React.FC<CorporateMobileActionHubProps> =
     { name: 'Company papers', to: '/documents', icon: Folder, show: hasPermission('documents') },
     { name: 'Everyone', to: '/employees', icon: Users, show: hasPermission('employees') }
   ].filter((l) => l.show);
-  const row = 'flex min-h-[56px] w-full items-center gap-3.5 rounded-xl px-3 text-left font-medium hover:bg-muted';
+  const row = 'flex min-h-[3.5rem] w-full items-center gap-3.5 rounded-xl px-3 text-left font-medium hover:bg-muted';
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end bg-sidebar/60" onClick={onClose}>
@@ -102,7 +102,7 @@ export const CorporateMobileActionHub: React.FC<CorporateMobileActionHubProps> =
               type="button"
               onClick={() => punchMutation.mutate()}
               disabled={punchMutation.isPending}
-              className="flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-xl bg-white text-lg font-medium text-[#0B3B3F] disabled:opacity-60"
+              className="flex min-h-[3.5rem] w-full items-center justify-center gap-2.5 rounded-xl bg-white text-lg font-medium text-[#0B3B3F] disabled:opacity-60"
             >
               <Clock className="h-5 w-5" />
               {punchMutation.isPending ? 'Saving…' : isClockedIn ? 'Punch out' : isClockedOut ? 'Punch out again' : 'Punch in'}

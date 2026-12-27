@@ -29,7 +29,7 @@ export function SearchableSelect<TFieldValues extends FieldValues>({
   
   const customClassNames: ClassNamesConfig<OptionType, boolean> = {
     control: (state) =>
-      `flex w-full items-center justify-between rounded-lg border border-input bg-card min-h-[48px] px-3.5 py-1.5 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+      `flex w-full items-center justify-between rounded-lg border border-input bg-card min-h-[3rem] px-3.5 py-1.5 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 ${
  state.isFocused ? 'ring-2 ring-primary/50 border-primary' : ''
  }`,
     menu: () =>

@@ -91,7 +91,7 @@ export default function AttendanceDashboard() {
       <PageHeader
         title={`${metrics.presentCount ?? attendanceData.length} of ${metrics.totalScheduled ?? employees.length} ${isToday ? "are in" : "came in"}`}
         description={`${format(day, "EEEE, d MMMM")}${isToday ? `, ${format(now, "HH:mm")}` : ""}. Each bar shows when a person came in and left.`}
-        actions={<Button onClick={() => setIsSyncModalOpen(true)}><RefreshCw className="h-[18px] w-[18px]" />Bring in punches</Button>}
+        actions={<Button onClick={() => setIsSyncModalOpen(true)}><RefreshCw className="h-[1.125rem] w-[1.125rem]" />Bring in punches</Button>}
       />
 
       <Figures
@@ -118,10 +118,10 @@ export default function AttendanceDashboard() {
         <SearchBox value={searchTerm} onChange={(term) => { setSearchTerm(term); setPage(1); }} placeholder="Name or employee code" className="max-w-[300px]" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant={isRamadanActive ? "secondary" : "ghost"} aria-pressed={isRamadanActive} onClick={() => setIsRamadanActive(!isRamadanActive)}>
-            <Moon className="h-[18px] w-[18px]" />{isRamadanActive ? "Ramadan hours on" : "Ramadan hours"}
+            <Moon className="h-[1.125rem] w-[1.125rem]" />{isRamadanActive ? "Ramadan hours on" : "Ramadan hours"}
           </Button>
           <IconAction label="Day before" onClick={() => move(-1)}><ChevronLeft /></IconAction>
-          <input type="date" aria-label="Day" value={selectedDate} onChange={(e) => e.target.value && setSelectedDate(e.target.value)} className="min-h-[46px] rounded-lg border border-input bg-card px-3 text-sm" />
+          <input type="date" aria-label="Day" value={selectedDate} onChange={(e) => e.target.value && setSelectedDate(e.target.value)} className="min-h-[2.875rem] rounded-lg border border-input bg-card px-3 text-sm" />
           <IconAction label="Day after" onClick={() => move(1)}><ChevronRight /></IconAction>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default function AttendanceDashboard() {
             <EmptyState title="Nobody to show">Choose another day or clear the search.</EmptyState>
           ) : (
             <>
-              <div aria-hidden="true" className="ml-[204px] hidden h-7 text-sm text-muted-foreground md:block">
+              <div aria-hidden="true" className="ml-[12.75rem] hidden h-7 text-sm text-muted-foreground md:block">
                 <div className="relative">
                   {ticks.map((h) => <span key={h} className="absolute" style={{ left: `${at(h)}%` }}>{String(h).padStart(2, "0")}:00</span>)}
                 </div>
@@ -155,7 +155,7 @@ export default function AttendanceDashboard() {
                   ].filter(Boolean).join(", ");
                   return (
                     <li key={record?.id || person?.id} className="flex flex-col gap-2 border-b border-border py-2.5 last:border-b-0 md:flex-row md:items-center md:gap-4">
-                      <div className="shrink-0 md:w-[188px]"><Person name={`${person?.firstName} ${person?.lastName}`} detail={`${person?.department || "General"}, ${person?.empCode}`} /></div>
+                      <div className="shrink-0 md:w-[11.75rem]"><Person name={`${person?.firstName} ${person?.lastName}`} detail={`${person?.department || "General"}, ${person?.empCode}`} /></div>
                       {start ? (
                         <div className="relative h-9 min-w-0 flex-1 rounded-lg bg-muted">
                           {ticks.slice(1).map((h) => <span key={h} className="absolute inset-y-0 w-px bg-border" style={{ left: `${at(h)}%` }} />)}

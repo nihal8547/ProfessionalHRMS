@@ -163,7 +163,7 @@ export default function LetterGenerator() {
               <p className="mb-1.5 text-sm font-medium">Language</p>
               <Choices label="Language" value={language} onChange={setLanguage} options={[{ value: 'BILINGUAL', label: 'Both' }, { value: 'EN', label: 'English' }, { value: 'AR', label: 'Arabic' }]} />
             </div>
-            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+            <label className="flex min-h-[2.75rem] cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" checked={includeSalary} onChange={(e) => setIncludeSalary(e.target.checked)} className="h-5 w-5 rounded border-input accent-primary" />
               Show the salary details
             </label>

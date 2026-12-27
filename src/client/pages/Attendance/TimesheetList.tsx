@@ -106,9 +106,9 @@ export default function TimesheetList() {
         actions={
           <>
             <Button variant={isRamadanActive ? 'secondary' : 'ghost'} aria-pressed={isRamadanActive} onClick={() => setIsRamadanActive(!isRamadanActive)}>
-              <Moon className="h-[18px] w-[18px]" />{isRamadanActive ? 'Ramadan hours on' : 'Ramadan hours'}
+              <Moon className="h-[1.125rem] w-[1.125rem]" />{isRamadanActive ? 'Ramadan hours on' : 'Ramadan hours'}
             </Button>
-            <Button variant="outline" onClick={handleExport} disabled={shown.length === 0}><Download className="h-[18px] w-[18px]" />Download Excel</Button>
+            <Button variant="outline" onClick={handleExport} disabled={shown.length === 0}><Download className="h-[1.125rem] w-[1.125rem]" />Download Excel</Button>
           </>
         }
       />
@@ -162,7 +162,7 @@ export default function TimesheetList() {
                   return (
                     <td key={i} className="!px-1">
                       {rec?.checkIn ? (
-                        <button type="button" aria-label={`${label}: ${worked ? short(worked) : 'at work'}${isLate(rec.checkIn) ? ', late' : ''}`} onClick={() => setOpen({ person: p.person, day, record: rec })} className="min-h-[44px] rounded-lg px-1 hover:bg-muted">
+                        <button type="button" aria-label={`${label}: ${worked ? short(worked) : 'at work'}${isLate(rec.checkIn) ? ', late' : ''}`} onClick={() => setOpen({ person: p.person, day, record: rec })} className="min-h-[2.75rem] rounded-lg px-1 hover:bg-muted">
                           {isLate(rec.checkIn) ? <Chip tone="wait" className="text-sm">{worked ? short(worked) : 'In'}</Chip> : <span className="px-2">{worked ? short(worked) : isSameDay(day, today) ? 'In' : 'No out'}</span>}
                         </button>
                       ) : isAfter(day, today) || isSameDay(day, today) ? <span className="px-3 text-muted-foreground">-</span>

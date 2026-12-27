@@ -213,7 +213,7 @@ export default function OvertimeRequestModal({ isOpen, onClose, onSuccess, initi
                   hours: 1,
                   rateType: watchedEntries[watchedEntries.length - 1]?.rateType || 'DAY_REGULAR',
                   reason: '',
-                })}><Plus className="h-[18px] w-[18px]" />Add another</Button>
+                })}><Plus className="h-[1.125rem] w-[1.125rem]" />Add another</Button>
           )}
 
           {totalPayout > 0 && (

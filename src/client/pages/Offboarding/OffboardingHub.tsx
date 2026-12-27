@@ -130,7 +130,7 @@ export default function OffboardingHub() {
       <PageHeader
         title={leaving.length === 0 ? 'Nobody is leaving' : leaving.length === 1 ? '1 person is leaving' : `${leaving.length} people are leaving`}
         description="Each person goes through the same four steps, so nothing gets missed."
-        actions={<Button onClick={() => setIsInitiating(true)}><Plus className="h-[18px] w-[18px]" />Someone is leaving</Button>}
+        actions={<Button onClick={() => setIsInitiating(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Someone is leaving</Button>}
       />
 
       {records.length === 0 && <div className="rounded-2xl bg-card"><EmptyState title="No one to show">When someone resigns, add them here to start the steps.</EmptyState></div>}

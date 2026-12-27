@@ -89,7 +89,7 @@ export default function AppraisalList() {
         actions={
           <>
             <Link to="/performance/templates"><Button variant="outline">Edit templates</Button></Link>
-            <Button onClick={() => setIsAdding(true)}><Plus className="h-[18px] w-[18px]" />Start a review</Button>
+            <Button onClick={() => setIsAdding(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Start a review</Button>
           </>
         }
       />

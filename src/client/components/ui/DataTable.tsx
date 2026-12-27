@@ -263,7 +263,7 @@ export function DataTable<T>({
               size="sm" 
               disabled={currentPage <= 1}
               onClick={() => onPageChange?.(currentPage - 1)}
-              className="text-xs min-h-[38px] px-3"
+              className="text-xs min-h-[2.375rem] px-3"
             >
               <ChevronLeft className="h-4 w-4 mr-1" /> Previous
             </Button>
@@ -275,7 +275,7 @@ export function DataTable<T>({
               size="sm" 
               disabled={currentPage >= totalPages}
               onClick={() => onPageChange?.(currentPage + 1)}
-              className="text-xs min-h-[38px] px-3"
+              className="text-xs min-h-[2.375rem] px-3"
             >
               Next <ChevronRight className="h-4 w-4 ml-1" />
             </Button>

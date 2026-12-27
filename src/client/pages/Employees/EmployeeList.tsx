@@ -115,14 +115,14 @@ export default function EmployeeList() {
                 setTimeout(() => setIsCopied(false), 2000);
               }}
             >
-              {isCopied ? <Check className="h-[18px] w-[18px]" /> : <Link2 className="h-[18px] w-[18px]" />}
+              {isCopied ? <Check className="h-[1.125rem] w-[1.125rem]" /> : <Link2 className="h-[1.125rem] w-[1.125rem]" />}
               {isCopied ? 'Link copied' : 'Copy sign-up link'}
             </Button>
             <Button variant="outline" size="icon" title="Open the sign-up page" aria-label="Open the sign-up page" onClick={() => window.open(signUpUrl, '_blank')}>
-              <ExternalLink className="h-[18px] w-[18px]" />
+              <ExternalLink className="h-[1.125rem] w-[1.125rem]" />
             </Button>
             <Button onClick={() => setIsAddModalOpen(true)}>
-              <Plus className="h-[18px] w-[18px]" /> Add a person
+              <Plus className="h-[1.125rem] w-[1.125rem]" /> Add a person
             </Button>
           </>
         }
@@ -147,7 +147,7 @@ export default function EmployeeList() {
 
       {isLoading ? <LoadingState /> : employees.length === 0 ? (
         <div className="rounded-2xl bg-card">
-          <EmptyState title="No one found" action={<Button onClick={() => setIsAddModalOpen(true)}><Plus className="h-[18px] w-[18px]" /> Add a person</Button>}>
+          <EmptyState title="No one found" action={<Button onClick={() => setIsAddModalOpen(true)}><Plus className="h-[1.125rem] w-[1.125rem]" /> Add a person</Button>}>
             Try another name, or clear the filter.
           </EmptyState>
         </div>
@@ -184,10 +184,10 @@ export default function EmployeeList() {
                     <td className="hidden px-3 py-3 md:table-cell">{statusOf(row)}</td>
                     <td className="w-px whitespace-nowrap py-3 pr-1 text-right">
                       <button type="button" onClick={(e) => { e.stopPropagation(); openEdit(row); }} title={`Edit ${name(row)}`} aria-label={`Edit ${name(row)}`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted">
-                        <Pencil className="h-[18px] w-[18px]" />
+                        <Pencil className="h-[1.125rem] w-[1.125rem]" />
                       </button>
                       <button type="button" onClick={(e) => { e.stopPropagation(); askDelete(row); }} title={`Delete ${name(row)}`} aria-label={`Delete ${name(row)}`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-bad-foreground hover:bg-bad xl:hidden">
-                        <Trash2 className="h-[18px] w-[18px]" />
+                        <Trash2 className="h-[1.125rem] w-[1.125rem]" />
                       </button>
                     </td>
                   </tr>
@@ -232,14 +232,14 @@ export default function EmployeeList() {
                 ]}
               />
               <div className="mt-4 flex flex-col gap-2.5">
-                <Link to={`/employees/${selected.id}`} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Open full record</Link>
-                <Link to="/letters" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input px-4 text-sm font-medium text-primary hover:bg-muted"><FileText className="h-[18px] w-[18px]" /> Write a letter</Link>
+                <Link to={`/employees/${selected.id}`} className="inline-flex min-h-[2.75rem] items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Open full record</Link>
+                <Link to="/letters" className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-lg border border-input px-4 text-sm font-medium text-primary hover:bg-muted"><FileText className="h-[1.125rem] w-[1.125rem]" /> Write a letter</Link>
                 <Button
                   variant="ghost"
                   className="text-bad-foreground"
                   onClick={() => askDelete(selected)}
                 >
-                  <Trash2 className="h-[18px] w-[18px]" /> Delete this person
+                  <Trash2 className="h-[1.125rem] w-[1.125rem]" /> Delete this person
                 </Button>
               </div>
             </aside>

@@ -289,11 +289,11 @@ export default function AdvancedReportBuilder() {
                 <p className="-mt-2 mb-3 text-sm text-muted-foreground">Drag to change the order.</p>
                 <Droppable droppableId="selected">
                   {(provided) => (
-                    <div {...provided.droppableProps} ref={provided.innerRef} className="min-h-[52px] space-y-2">
+                    <div {...provided.droppableProps} ref={provided.innerRef} className="min-h-[3.25rem] space-y-2">
                       {selectedFields.map((field, index) => (
                         <Draggable key={field.id} draggableId={field.id} index={index}>
                           {(drag) => (
-                            <div ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} className="flex min-h-[46px] items-center gap-2 rounded-lg bg-soft pl-3 text-sm text-soft-foreground">
+                            <div ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps} className="flex min-h-[2.875rem] items-center gap-2 rounded-lg bg-soft pl-3 text-sm text-soft-foreground">
                               <GripVertical className="h-4 w-4 opacity-60" />
                               <span className="flex-1">{field.label}</span>
                               <button type="button" aria-label={`Remove ${field.label}`} onClick={() => removeField(index)} className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-card"><X className="h-4 w-4" /></button>
@@ -309,12 +309,12 @@ export default function AdvancedReportBuilder() {
                 <h3 className="mb-3 mt-6 font-medium">Add a column</h3>
                 <Droppable droppableId="available">
                   {(provided) => (
-                    <div {...provided.droppableProps} ref={provided.innerRef} className="min-h-[52px] space-y-2">
+                    <div {...provided.droppableProps} ref={provided.innerRef} className="min-h-[3.25rem] space-y-2">
                       {availableFields.map((field, index) => (
                         <Draggable key={field.id} draggableId={field.id} index={index}>
                           {(drag) => (
                             <div ref={drag.innerRef} {...drag.draggableProps} {...drag.dragHandleProps}>
-                              <button type="button" onClick={() => addField(field)} className="flex min-h-[46px] w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm hover:bg-muted"><Plus className="h-4 w-4 text-primary" />{field.label}</button>
+                              <button type="button" onClick={() => addField(field)} className="flex min-h-[2.875rem] w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm hover:bg-muted"><Plus className="h-4 w-4 text-primary" />{field.label}</button>
                             </div>
                           )}
                         </Draggable>

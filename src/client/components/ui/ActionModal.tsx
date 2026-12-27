@@ -40,7 +40,7 @@ export function ActionModal({
       <form onSubmit={handleSubmit}>
         {type === 'prompt' && (
           <textarea
-            className="min-h-[110px] w-full resize-y rounded-lg border border-input bg-card p-3.5 text-sm"
+            className="min-h-[6.875rem] w-full resize-y rounded-lg border border-input bg-card p-3.5 text-sm"
             aria-label={title}
             placeholder="Write a short reason"
             value={inputValue}

@@ -116,7 +116,7 @@ export default function DisciplinaryTracker() {
       <PageHeader
         title="Warnings and deductions"
         description={`${openCount} ${openCount === 1 ? 'is' : 'are'} open. Every record keeps its date and reason.`}
-        actions={<Button onClick={() => setIsAdding(true)}><Plus className="h-[18px] w-[18px]" />Record a warning</Button>}
+        actions={<Button onClick={() => setIsAdding(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Record a warning</Button>}
       />
       <section className="rounded-2xl bg-card p-3 sm:p-4">
         <Table

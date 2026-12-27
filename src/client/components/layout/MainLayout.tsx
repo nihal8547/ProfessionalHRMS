@@ -315,14 +315,14 @@ export default function MainLayout() {
     const locked = isModuleLocked(item.planModule);
     const Icon = item.icon;
     const className = cn(
-      'flex min-h-[44px] w-full items-center gap-3 rounded-lg pr-3 text-left text-sm transition-colors md:min-h-[40px]',
-      nested ? 'pl-[42px]' : 'pl-3',
+      'flex min-h-[2.75rem] w-full items-center gap-3 rounded-lg pr-3 text-left text-sm transition-colors md:min-h-[2.5rem]',
+      nested ? 'pl-[2.625rem]' : 'pl-3',
       active ? 'bg-white font-medium text-[#0B3B3F]' : 'text-sidebar-text hover:bg-sidebar-tile',
       locked && 'text-sidebar-muted'
     );
     const body = (
       <>
-        {Icon && <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />}
+        {Icon && <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" strokeWidth={1.9} />}
         <span className="truncate">{item.name}</span>
         {locked && <Lock className="ml-auto h-4 w-4 shrink-0" aria-label="Not in your plan" />}
         {!locked && Boolean(item.count) && (
@@ -356,7 +356,7 @@ export default function MainLayout() {
     return <Link to={item.path} className={className} aria-current={active ? 'page' : undefined}>{body}</Link>;
   };
 
-  const footerButton = 'flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-sidebar-text hover:bg-sidebar-tile transition-colors';
+  const footerButton = 'flex min-h-[2.5rem] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-sidebar-text hover:bg-sidebar-tile transition-colors';
 
   /** Everything below the logo. The same menu is used on computers and in the phone menu. */
   const menu = (
@@ -364,7 +364,7 @@ export default function MainLayout() {
       <div className="scrollbar-custom flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {!isEmployee && (
           <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-sidebar-muted" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-sidebar-muted" />
             <input
               type="search"
               value={globalSearch}
@@ -419,9 +419,9 @@ export default function MainLayout() {
                     type="button"
                     aria-expanded={open}
                     onClick={() => setToggledGroups({ ...toggledGroups, [group.title]: !open })}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium text-white transition-colors hover:bg-sidebar-tile"
+                    className="flex min-h-[2.75rem] w-full items-center gap-3 rounded-lg px-3 text-left text-base font-medium text-white transition-colors hover:bg-sidebar-tile"
                   >
-                    <Icon className="h-[19px] w-[19px] shrink-0" strokeWidth={1.9} />
+                    <Icon className="h-[1.1875rem] w-[1.1875rem] shrink-0" strokeWidth={1.9} />
                     {group.title}
                     {!open && waiting > 0 ? (
                       <span className="ml-auto rounded-md bg-cream px-2 py-px text-xs font-medium text-[#4A3200]">{waiting > 99 ? '99+' : waiting}</span>
@@ -445,12 +445,12 @@ export default function MainLayout() {
       <div className="shrink-0 border-t border-sidebar-line px-3 py-3">
         <div className="mb-1 flex items-center gap-1">
           <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={footerButton}>
-            {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            {theme === 'dark' ? <Sun className="h-[1.125rem] w-[1.125rem]" /> : <Moon className="h-[1.125rem] w-[1.125rem]" />}
             {theme === 'dark' ? 'Light colours' : 'Dark colours'}
           </button>
           {!isEmployee && (
             <button type="button" onClick={() => { setMobileMenuOpen(false); setIdCardModalOpen(true); }} title="My ID card" aria-label="My ID card" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sidebar-text hover:bg-sidebar-tile">
-              <CreditCard className="h-[18px] w-[18px]" />
+              <CreditCard className="h-[1.125rem] w-[1.125rem]" />
             </button>
           )}
         </div>
@@ -462,7 +462,7 @@ export default function MainLayout() {
           }}
           className={cn(footerButton, 'md:hidden')}
         >
-          <Smartphone className="h-[18px] w-[18px]" />
+          <Smartphone className="h-[1.125rem] w-[1.125rem]" />
           Put the app on this phone
         </button>
         <div className="flex items-center gap-1">
@@ -474,7 +474,7 @@ export default function MainLayout() {
             </span>
           </Link>
           <button type="button" onClick={logout} title="Sign out" aria-label="Sign out" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sidebar-text hover:bg-sidebar-tile">
-            <LogOut className="h-[18px] w-[18px]" />
+            <LogOut className="h-[1.125rem] w-[1.125rem]" />
           </button>
         </div>
       </div>
@@ -499,12 +499,12 @@ export default function MainLayout() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background print:h-auto print:overflow-visible print:bg-white md:flex-row">
       {/* Sidebar on computers */}
-      <aside className={cn('relative z-30 hidden shrink-0 flex-col bg-sidebar text-white print:hidden md:flex', isMinimized ? 'w-[72px]' : 'w-[264px]')}>
+      <aside className={cn('relative z-30 hidden shrink-0 flex-col bg-sidebar text-white print:hidden md:flex', isMinimized ? 'w-[4.5rem]' : 'w-[16.5rem]')}>
         <div className={cn('flex h-16 shrink-0 items-center', isMinimized ? 'justify-center' : 'justify-between pl-5 pr-3')}>
           <Link to="/" title={`${activePlanName} plan`} aria-label="Alfa HRMS home"><Logo compact={isMinimized} className="text-white" /></Link>
           {!isMinimized && (
             <button type="button" onClick={() => setIsMinimized(true)} title="Make the menu smaller" aria-label="Make the menu smaller" className="flex h-10 w-10 items-center justify-center rounded-lg text-sidebar-muted hover:bg-sidebar-tile hover:text-white">
-              <PanelLeftClose className="h-[18px] w-[18px]" />
+              <PanelLeftClose className="h-[1.125rem] w-[1.125rem]" />
             </button>
           )}
         </div>
@@ -536,22 +536,22 @@ export default function MainLayout() {
 
       {/* Phone: logo bar with the menu behind a button */}
       <header className="z-30 shrink-0 bg-sidebar text-white print:hidden md:hidden">
-        <div className="flex h-[60px] items-center justify-between px-4">
+        <div className="flex h-[3.75rem] items-center justify-between px-4">
           <Link to="/" aria-label="Alfa HRMS home"><Logo className="text-white" /></Link>
           <button
             type="button"
             aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex min-h-[44px] items-center gap-2 rounded-lg bg-sidebar-tile px-3.5 text-sm font-medium"
+            className="flex min-h-[2.75rem] items-center gap-2 rounded-lg bg-sidebar-tile px-3.5 text-sm font-medium"
           >
-            {mobileMenuOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
+            {mobileMenuOpen ? <X className="h-[1.125rem] w-[1.125rem]" /> : <Menu className="h-[1.125rem] w-[1.125rem]" />}
             {mobileMenuOpen ? 'Close' : 'Menu'}
           </button>
         </div>
         <Sadu />
       </header>
       {mobileMenuOpen && (
-        <div className="fixed inset-x-0 bottom-0 top-[68px] z-40 flex flex-col bg-sidebar text-white md:hidden">{menu}</div>
+        <div className="fixed inset-x-0 bottom-0 top-[4.25rem] z-40 flex flex-col bg-sidebar text-white md:hidden">{menu}</div>
       )}
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden print:m-0 print:w-full print:overflow-visible print:p-0">
@@ -596,7 +596,7 @@ export default function MainLayout() {
       </main>
 
       {/* Phone: the pages people open most, with punch in the middle */}
-      <nav aria-label="Quick menu" className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex h-[68px] items-center border-t border-border bg-card px-1 print:hidden md:hidden">
+      <nav aria-label="Quick menu" className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex h-[4.25rem] items-center border-t border-border bg-card px-1 print:hidden md:hidden">
         {bottomLinks.map((link) => {
           if (!link) {
             return (
@@ -610,13 +610,13 @@ export default function MainLayout() {
           const Icon = link.icon;
           return (
             <Link key={link.name} to={link.path} aria-current={active ? 'page' : undefined} className={cn(bottomClass, active ? 'font-medium text-primary' : 'text-muted-foreground')}>
-              <Icon className="h-[22px] w-[22px]" />
+              <Icon className="h-[1.375rem] w-[1.375rem]" />
               {link.name}
             </Link>
           );
         })}
         <button type="button" onClick={openAssistant} className={cn(bottomClass, 'text-muted-foreground')}>
-          <MessageCircle className="h-[22px] w-[22px]" />
+          <MessageCircle className="h-[1.375rem] w-[1.375rem]" />
           Ask HR
         </button>
       </nav>

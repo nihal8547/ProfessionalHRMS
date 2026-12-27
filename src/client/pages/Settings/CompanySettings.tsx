@@ -236,7 +236,7 @@ export default function CompanySettings() {
 
 function ImagePick({ label, onChange }: { label: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   return (
-    <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
+    <label className="inline-flex min-h-[2.75rem] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
       <Upload className="h-4 w-4" />{label}
       <input type="file" accept="image/*" className="sr-only" onChange={onChange} />
     </label>
