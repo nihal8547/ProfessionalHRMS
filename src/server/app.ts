@@ -39,6 +39,8 @@ import vacancyRoutes from './routes/vacancy.routes';
 import alertRoutes from './routes/alert.routes';
 import saasRoutes from './routes/saas.routes';
 import attendanceQrRoutes from './routes/attendance-qr.routes';
+import staffAppRoutes from './routes/staff-app.routes';
+import letterRoutes from './routes/letter.routes';
 import realtimeRoutes from './routes/realtime.routes';
 import devRoutes from './routes/dev.routes';
 import { initExpiryCronJob } from './jobs/expiry-alert.job';
@@ -118,6 +120,8 @@ app.use('/api/v1/offboarding', offboardingRoutes);
 app.use('/api/v1/upload', uploadRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/saas', saasRoutes);
+app.use('/api/v1/app', staffAppRoutes);
+app.use('/api/v1/letters', letterRoutes);
 app.use('/api/v1/realtime', realtimeRoutes);
 app.use('/api/v1/dev', devRoutes);
 

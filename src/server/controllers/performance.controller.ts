@@ -92,7 +92,7 @@ export class PerformanceController {
       const companyId = req.user!.companyId;
       const { id } = req.params;
       const { selfEvaluation } = req.body;
-      const appraisal = await PerformanceService.submitSelfEvaluation(companyId, id, selfEvaluation);
+      const appraisal = await PerformanceService.submitSelfEvaluation(companyId, id, selfEvaluation, req.user!);
       res.json({ success: true, data: appraisal });
     } catch (error) {
       next(error);
@@ -113,7 +113,7 @@ export class PerformanceController {
 
   public  static async getAppraisals(req: Request, res: Response, next: NextFunction) {
     try {
-      const appraisals = await PerformanceService.getAppraisals(req.user!.companyId);
+      const appraisals = await PerformanceService.getAppraisals(req.user!.companyId, req.user!);
       res.json({ success: true, data: appraisals });
     } catch (error) {
       next(error);

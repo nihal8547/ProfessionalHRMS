@@ -1,6 +1,8 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { assertCanAskFor, assertCanChange, Login } from '../lib/access';
+import { StaffNewsService } from './staff-news.service';
 import { parsePaginationParams, buildPaginationMeta } from '../utils/query-builder';
 
 export class LoanService {
@@ -73,8 +75,9 @@ export class LoanService {
     };
   }
 
-  public static async issueLoan(companyId: string, data: any) {
+  public static async issueLoan(companyId: string, data: any, login: Login) {
     const { employeeId, type, totalAmount, installments, reason } = data;
+    await assertCanAskFor(login, [employeeId]);
 
     const employee = await prisma.employee.findFirst({
       where: { id: employeeId, companyId }
@@ -98,15 +101,18 @@ export class LoanService {
         status: 'PENDING_APPROVAL'
       }
     });
+    StaffNewsService.webChanged(companyId, 'loans');
 
     return loan;
   }
 
-  public static async updateLoan(companyId: string, id: string, data: any) {
+  public static async updateLoan(companyId: string, id: string, data: any, login: Login) {
     const loan = await prisma.employeeLoan.findFirst({
-      where: { id, employee: { companyId } }
+      where: { id, employee: { companyId } },
+      include: { employee: { select: { userId: true } } }
     });
     if (!loan) throw new AppError('Loan not found', 404);
+    await assertCanChange(login, loan, data.status);
 
     const updateData: any = {};
     if (data.type !== undefined) updateData.type = data.type;
@@ -125,17 +131,21 @@ export class LoanService {
       }
     }
 
-    return prisma.employeeLoan.update({
+    const updated = await prisma.employeeLoan.update({
       where: { id },
       data: updateData
     });
+    await StaffNewsService.requestAnswered('LOAN', loan.status, updated);
+    return updated;
   }
 
-  public static async deleteLoan(companyId: string, id: string) {
+  public static async deleteLoan(companyId: string, id: string, login: Login) {
     const loan = await prisma.employeeLoan.findFirst({
-      where: { id, employee: { companyId } }
+      where: { id, employee: { companyId } },
+      include: { employee: { select: { userId: true } } }
     });
     if (!loan) throw new AppError('Loan not found', 404);
+    await assertCanChange(login, loan);
 
     return prisma.employeeLoan.delete({ where: { id } });
   }

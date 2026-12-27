@@ -9,7 +9,7 @@ const OPEN_PUNCH_MS = 16 * 60 * 60 * 1000;
 type Db = Prisma.TransactionClient;
 type Staff = { id: string; companyId: string };
 
-const hours = (from: Date, to: Date) => {
+export const hoursBetween = (from: Date, to: Date) => {
   const worked = Number((Math.max(0, to.getTime() - from.getTime()) / 3600000).toFixed(2));
   return { regularHours: Math.min(worked, 8), overtimeHours: Math.max(0, Number((worked - 8).toFixed(2))) };
 };
@@ -50,7 +50,7 @@ export class PunchService {
 
     const record = await db.attendanceRecord.update({
       where: { id: existing.id },
-      data: { checkOut: at, checkOutPlace: place, ...hours(existing.checkIn || at, at) }
+      data: { checkOut: at, checkOutPlace: place, ...hoursBetween(existing.checkIn || at, at) }
     });
     return existing.checkOut
       ? { action: 'CLOCK_OUT_UPDATED' as const, record, message: `Your time out is now ${qatarClock(at)}` }

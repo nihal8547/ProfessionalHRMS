@@ -1,9 +1,9 @@
 import { prisma } from '../lib/prisma';
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 
 import { AppError } from '../middlewares/error.middleware';
-import { startOfWeek, addDays, parseISO } from 'date-fns';
+import { addDays, parseISO } from 'date-fns';
+import { ScheduleService } from '../services/schedule.service';
 
 export class ScheduleController {
   static async getWeeklySchedule(req: Request, res: Response) {
@@ -66,32 +66,14 @@ export class ScheduleController {
         throw new AppError('Assignments must be an array', 400);
       }
 
-      // Upsert each assignment inside a transaction
-      const transaction = assignments.map((a: any) => {
-        return prisma.shiftAssignment.upsert({
-          where: {
-            employeeId_date: {
-              employeeId: a.employeeId,
-              date: new Date(a.date)
-            }
-          },
-          update: {
-            shiftId: a.shiftId || null,
-            isOffDay: a.isOffDay || false
-          },
-          create: {
-            employeeId: a.employeeId,
-            date: new Date(a.date),
-            shiftId: a.shiftId || null,
-            isOffDay: a.isOffDay || false
-          }
-        });
-      });
-
-      await prisma.$transaction(transaction);
+      await ScheduleService.assign(companyId, assignments);
 
       res.json({ success: true, message: 'Assignments saved successfully' });
     } catch (error) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({ success: false, message: error.message, error: error.message });
+        return;
+      }
       console.error('Error bulk assigning shifts:', error);
       res.status(500).json({ error: 'Failed to save assignments' });
     }

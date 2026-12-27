@@ -1,3 +1,5 @@
+import { isPlainStaff, Login } from '../../lib/access';
+import { ScheduleService } from '../schedule.service';
 import { prisma } from '../../lib/prisma';
 // =============================================================================
 // AI Actions Service — Safe Write-Action Bridge
@@ -87,7 +89,7 @@ export class AIActionsService {
   // ---------------------------------------------------------------------------
   static async executeLogOvertime(
     companyId: string,
-    actorId: string,
+    login: Login,
     args: {
       employeeCodeOrName: string;
       date: string;
@@ -126,7 +128,7 @@ export class AIActionsService {
         hours,
         rateType: args.rateType,
         reason: args.reason,
-      });
+      }, login);
 
       const multiplierLabel = args.rateType === 'DAY_REGULAR' ? '1.25×' : '1.50×';
       const amount = Number(record.totalAmount).toFixed(2);
@@ -158,7 +160,7 @@ export class AIActionsService {
   // ---------------------------------------------------------------------------
   static async executeUpdateLeaveStatus(
     companyId: string,
-    actorId: string,
+    login: Login,
     args: {
       employeeCodeOrName?: string;
       leaveRequestId?: string;
@@ -224,8 +226,7 @@ export class AIActionsService {
         companyId,
         leaveId,
         newStatus,
-        args.reason,
-        actorId,
+        login,
       );
 
       const statusIcon = action === 'APPROVE' ? '✅' : '❌';
@@ -253,6 +254,7 @@ export class AIActionsService {
   // ---------------------------------------------------------------------------
   static async executeAssignShift(
     companyId: string,
+    login: Login,
     args: {
       employeeCodeOrName: string;
       shiftNameOrId?: string;
@@ -260,6 +262,10 @@ export class AIActionsService {
       isOffDay?: boolean;
     },
   ): Promise<ActionResult> {
+    if (await isPlainStaff(login)) {
+      return { success: false, summary: '', error: 'Only HR or a manager can change the schedule.' };
+    }
+
     // 1. Resolve employee
     const employee = await resolveEmployee(companyId, args.employeeCodeOrName);
     if (!employee) {
@@ -279,17 +285,13 @@ export class AIActionsService {
 
     // 2. Off-day assignment
     if (args.isOffDay) {
-      const assignment = await prisma.shiftAssignment.upsert({
-        where: { employeeId_date: { employeeId: employee.id, date: assignDate } },
-        update: { shiftId: null, isOffDay: true },
-        create: { employeeId: employee.id, shiftId: null, date: assignDate, isOffDay: true },
-      });
+      await ScheduleService.assign(companyId, [{ employeeId: employee.id, shiftId: null, date: args.date, isOffDay: true }]);
 
       return {
         success: true,
         summary:
           `✅ **${empLabel}** has been marked as **OFF DAY** on **${args.date}**.`,
-        data: assignment,
+        data: { date: args.date, isOffDay: true },
       };
     }
 
@@ -321,19 +323,14 @@ export class AIActionsService {
     }
 
     // 4. Upsert the assignment
-    const assignment = await prisma.shiftAssignment.upsert({
-      where: { employeeId_date: { employeeId: employee.id, date: assignDate } },
-      update: { shiftId: shift.id, isOffDay: false },
-      create: { employeeId: employee.id, shiftId: shift.id, date: assignDate, isOffDay: false },
-      include: { shift: true },
-    });
+    await ScheduleService.assign(companyId, [{ employeeId: employee.id, shiftId: shift.id, date: args.date, isOffDay: false }]);
 
     return {
       success: true,
       summary:
-        `✅ **${(assignment as any).shift?.name}** shift assigned to **${empLabel}** on **${args.date}**.\n` +
+        `✅ **${shift.name}** shift assigned to **${empLabel}** on **${args.date}**.\n` +
         `- **Shift hours**: ${shift.startTime} – ${shift.endTime}`,
-      data: assignment,
+      data: { date: args.date, shift },
     };
   }
 }

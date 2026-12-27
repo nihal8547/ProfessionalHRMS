@@ -75,6 +75,7 @@ model User {
   employee        Employee?
   profileImageUrl String?
   isActive        Boolean   @default(true)
+  passwordChangedAt DateTime?           // logins made before this moment stop working
   
   approvedOvertimes OvertimeRecord[] @relation("OvertimeApprover")
   
@@ -162,6 +163,9 @@ model Employee {
   performanceAppraisals PerformanceAppraisal[]
   offboardingRecords OffboardingRecord[]
   flightTickets      FlightTicket[]
+  letterRequests     LetterRequest[]
+  timeFixRequests    TimeFixRequest[]
+  staffNews          StaffNews[]
   
   employeeCategory   String             @default("Office")
   
@@ -496,7 +500,9 @@ model IssuedLetter {
   employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   letterType  String    // SALARY_CERTIFICATE, DRIVING_LICENSE_NOC, EMBASSY_NOC
   fileUrl     String
+  content     Json?     // The written letter, so the staff app can show it and save it as PDF
   issuedDate  DateTime  @default(now())
+  request     LetterRequest?
 
   @@index([employeeId])
 }
@@ -611,6 +617,7 @@ model ShiftAssignment {
   shift       Shift?   @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   date        DateTime @db.Date
   isOffDay    Boolean  @default(false)
+  changedAt   DateTime? // set when HR changes a day that was already planned
   
   createdAt   DateTime @default(now())
   
@@ -1009,3 +1016,60 @@ model SuperAdmin {
   updatedAt DateTime @updatedAt
 }
 
+// ------------------------------------------------------
+// Staff mobile app
+// ------------------------------------------------------
+
+/// A letter a staff member asks for in the app. HR writes it on the Letters page.
+model LetterRequest {
+  id          String        @id @default(uuid())
+  employeeId  String
+  employee    Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  letterType  String        // same values as IssuedLetter.letterType
+  addressee   String
+  language    String        @default("EN") // EN, AR, BILINGUAL
+  note        String?
+  status      String        @default("PENDING") // PENDING, READY, REJECTED
+  letterId    String?       @unique
+  letter      IssuedLetter? @relation(fields: [letterId], references: [id], onDelete: SetNull)
+  decidedBy   String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+/// A staff member asks HR to correct the time in or out of one day.
+model TimeFixRequest {
+  id          String    @id @default(uuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  date        DateTime  @db.Date
+  checkIn     DateTime
+  checkOut    DateTime?
+  reason      String
+  note        String?
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  decidedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([employeeId])
+  @@index([status])
+}
+
+/// One line of news for one staff member, shown in the app.
+model StaffNews {
+  id          String    @id @default(uuid())
+  employeeId  String
+  employee    Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  kind        String    // SCHEDULE, REQUEST, PAYSLIP, LETTER, PAPER, REVIEW
+  title       String
+  body        String
+  refId       String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([employeeId, createdAt])
+}

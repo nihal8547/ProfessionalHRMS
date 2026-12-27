@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ScheduleController } from '../controllers/schedule.controller';
-import { requireAuth, requirePermission } from '../middlewares/auth.middleware';
+import { requireAuth, requirePermission, requireRoles } from '../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -14,6 +14,7 @@ router.get(
 
 router.post(
   '/bulk-assign',
+  requireRoles(['HR_MANAGER', 'LINE_MANAGER']),
   requirePermission('attendance', 'write'),
   ScheduleController.bulkAssignShifts
 );

@@ -1,3 +1,4 @@
+import { Login } from '../../lib/access';
 import { prisma } from '../../lib/prisma';
 // =============================================================================
 // Gemini AI Service — Hybrid RAG + DB Agent + Action Writer + SSE Streaming
@@ -312,7 +313,7 @@ async function dispatchTool(
   toolName: string,
   args: any,
   companyId: string,
-  actorId: string,
+  login: Login,
 ): Promise<string> {
   switch (toolName) {
     // ── READ tools (unchanged) ─────────────────────────────────────────────
@@ -324,17 +325,17 @@ async function dispatchTool(
 
     // ── WRITE action tools (new) ───────────────────────────────────────────
     case 'logOvertimeAction': {
-      const result = await AIActionsService.executeLogOvertime(companyId, actorId, args);
+      const result = await AIActionsService.executeLogOvertime(companyId, login, args);
       return JSON.stringify(result);
     }
 
     case 'updateLeaveStatusAction': {
-      const result = await AIActionsService.executeUpdateLeaveStatus(companyId, actorId, args);
+      const result = await AIActionsService.executeUpdateLeaveStatus(companyId, login, args);
       return JSON.stringify(result);
     }
 
     case 'assignShiftAction': {
-      const result = await AIActionsService.executeAssignShift(companyId, args);
+      const result = await AIActionsService.executeAssignShift(companyId, login, args);
       return JSON.stringify(result);
     }
 
@@ -440,7 +441,7 @@ async function resolveToolCalls(
   model: any,
   contents: Content[],
   companyId: string,
-  actorId: string,
+  login: Login,
   maxIterations = 5,
 ): Promise<boolean> {
   for (let i = 0; i < maxIterations; i++) {
@@ -466,7 +467,7 @@ async function resolveToolCalls(
     const toolResponseParts: Part[] = [];
     for (const part of functionCallParts) {
       const fc = (part as any).functionCall;
-      const toolResult = await dispatchTool(fc.name, fc.args || {}, companyId, actorId);
+      const toolResult = await dispatchTool(fc.name, fc.args || {}, companyId, login);
       console.log(`[Gemini] Tool: ${fc.name} | len=${toolResult.length}`);
       toolResponseParts.push({
         functionResponse: { name: fc.name, response: { result: toolResult } },
@@ -497,7 +498,7 @@ export class GeminiService {
     if (!apiKey) return 'Error: GEMINI_API_KEY is not configured in the backend .env file.';
 
     const companyId: string = user.companyId;
-    const actorId: string = user.id;
+    const login: Login = user;
     const initialModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
     const modelsToTry = [initialModel, ...CANDIDATE_MODELS.filter(m => m !== initialModel)];
 
@@ -507,7 +508,7 @@ export class GeminiService {
         const model = buildModel(apiKey, modelName, companyId);
         const contents = buildContents(history, userPrompt);
 
-        const done = await resolveToolCalls(model, contents, companyId, actorId);
+        const done = await resolveToolCalls(model, contents, companyId, login);
 
         if (!done) {
           console.warn('[Gemini] Max iterations reached. Requesting plain final answer.');
@@ -556,7 +557,7 @@ export class GeminiService {
     }
 
     const companyId: string = user.companyId;
-    const actorId: string = user.id;
+    const login: Login = user;
     const initialModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
     const modelsToTry = [initialModel, ...CANDIDATE_MODELS.filter(m => m !== initialModel)];
 
@@ -566,7 +567,7 @@ export class GeminiService {
         const model = buildModel(apiKey, modelName, companyId);
         const contents = buildContents(history, userPrompt);
 
-        const done = await resolveToolCalls(model, contents, companyId, actorId);
+        const done = await resolveToolCalls(model, contents, companyId, login);
 
         if (contents.length > 0 && contents[contents.length - 1].role === 'model') {
           const lastTurn = contents[contents.length - 1];

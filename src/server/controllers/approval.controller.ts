@@ -23,7 +23,7 @@ export class ApprovalController {
         throw new AppError('Invalid action. Must be APPROVE or REJECT', 400);
       }
 
-      const result = await ApprovalService.processAction(type, id, action as any, companyId);
+      const result = await ApprovalService.processAction(type, id, action as any, companyId, req.user!);
       res.status(200).json({ success: true, data: result, message: `Successfully processed ${type} as ${action}` });
     } catch (error) {
       next(error);

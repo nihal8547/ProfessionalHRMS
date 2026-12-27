@@ -20,7 +20,7 @@ export class LoanController {
   public static async issueLoan(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const loan = await LoanService.issueLoan(companyId, req.body);
+      const loan = await LoanService.issueLoan(companyId, req.body, req.user!);
       res.status(201).json({ success: true, data: loan });
     } catch (error) {
       next(error);
@@ -30,7 +30,7 @@ export class LoanController {
   public static async updateLoan(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const loan = await LoanService.updateLoan(companyId, req.params.id, req.body);
+      const loan = await LoanService.updateLoan(companyId, req.params.id, req.body, req.user!);
       res.status(200).json({ success: true, data: loan });
     } catch (error) {
       next(error);
@@ -40,7 +40,7 @@ export class LoanController {
   public static async deleteLoan(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      await LoanService.deleteLoan(companyId, req.params.id);
+      await LoanService.deleteLoan(companyId, req.params.id, req.user!);
       res.status(200).json({ success: true, message: 'Loan deleted successfully' });
     } catch (error) {
       next(error);

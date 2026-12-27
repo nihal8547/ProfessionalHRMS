@@ -24,3 +24,9 @@ export const qatarClock = (at: Date): string => new Date(at.getTime() + OFFSET_M
 export const fromDeviceClock = (parsed: Date): Date => new Date(
   Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), parsed.getHours(), parsed.getMinutes(), parsed.getSeconds()) - OFFSET_MS
 );
+
+/** The moment a Qatar clock shows "08:02" on a calendar day that is given as its UTC midnight. */
+export const fromQatarClock = (day: Date, clock: string): Date => {
+  const [hours, minutes] = clock.split(':').map(Number);
+  return new Date(day.getTime() + (hours * 60 + minutes) * 60000 - OFFSET_MS);
+};

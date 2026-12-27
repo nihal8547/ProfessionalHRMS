@@ -15,7 +15,7 @@ export class OvertimeController {
   public static async logOvertime(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const result = await OvertimeService.logOvertime(companyId, req.body);
+      const result = await OvertimeService.logOvertime(companyId, req.body, req.user!);
       res.status(201).json({ success: true, data: result, message: 'Overtime request submitted successfully' });
     } catch (error) {
       next(error);
@@ -25,7 +25,7 @@ export class OvertimeController {
   public static async logBulkOvertime(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const result = await OvertimeService.logBulkOvertime(companyId, req.body.entries);
+      const result = await OvertimeService.logBulkOvertime(companyId, req.body.entries, req.user!);
       res.status(201).json({
         success: true,
         data: result,
@@ -38,7 +38,7 @@ export class OvertimeController {
   public static async updateOvertime(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const result = await OvertimeService.updateOvertime(companyId, req.params.id, req.body);
+      const result = await OvertimeService.updateOvertime(companyId, req.params.id, req.body, req.user!);
       res.status(200).json({ success: true, data: result, message: 'Overtime record updated successfully' });
     } catch (error) {
       next(error);
@@ -48,7 +48,7 @@ export class OvertimeController {
   public static async deleteOvertime(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const result = await OvertimeService.deleteOvertime(companyId, req.params.id);
+      const result = await OvertimeService.deleteOvertime(companyId, req.params.id, req.user!);
       res.status(200).json({ success: true, message: result.message });
     } catch (error) {
       next(error);

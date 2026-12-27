@@ -13,8 +13,13 @@ import {
 
 const router = Router();
 
-// Only HR and Super Admin can manage disciplinary actions and appraisals
 router.use(requireAuth);
+
+// Staff read their own reviews and write their self review. The service limits them to their own.
+router.get('/appraisals', PerformanceController.getAppraisals);
+router.put('/appraisals/:id/self-evaluation', PerformanceController.submitSelfEvaluation);
+
+// Everything below is for HR and managers
 router.use(requireRoles(['HR_MANAGER', 'SUPER_ADMIN']));
 
 // Disciplinary Routes
@@ -30,8 +35,6 @@ router.get('/templates', PerformanceController.getTemplates);
 
 // Appraisal Routes
 router.post('/appraisals', PerformanceController.createAppraisal);
-router.get('/appraisals', PerformanceController.getAppraisals);
-router.put('/appraisals/:id/self-evaluation', PerformanceController.submitSelfEvaluation);
 router.put('/appraisals/:id/manager-evaluation', PerformanceController.submitManagerEvaluation);
 router.delete('/appraisals/:id', PerformanceController.deleteAppraisal);
 

@@ -145,7 +145,7 @@ export const resetPassword = async (req: Request, res: Response) => {
 
     await prisma.user.update({
       where: { id },
-      data: { password: hashedPassword }
+      data: { password: hashedPassword, passwordChangedAt: new Date() }
     });
 
     res.json({ message: 'Password reset successfully' });

@@ -37,8 +37,7 @@ export class LeaveController {
   public static async applyLeave(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const userId = req.user!.id;
-      const result = await LeaveService.applyLeave(companyId, userId, req.body);
+      const result = await LeaveService.applyLeave(companyId, req.user!, req.body);
       res.status(201).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -49,10 +48,9 @@ export class LeaveController {
     try {
       const companyId = req.user!.companyId;
       const { id } = req.params;
-      const { status, comment } = req.body;
-      const adminId = req.user!.id;
+      const { status } = req.body;
       
-      const result = await LeaveService.updateStatus(companyId, id, status, comment, adminId);
+      const result = await LeaveService.updateStatus(companyId, id, status, req.user!);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -62,7 +60,7 @@ export class LeaveController {
   public static async updateLeave(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      const result = await LeaveService.updateLeave(companyId, req.params.id, req.body);
+      const result = await LeaveService.updateLeave(companyId, req.params.id, req.body, req.user!);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -82,7 +80,7 @@ export class LeaveController {
   public static async deleteLeave(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;
-      await LeaveService.deleteLeave(companyId, req.params.id);
+      await LeaveService.deleteLeave(companyId, req.params.id, req.user!);
       res.status(200).json({ success: true, message: 'Leave request deleted successfully' });
     } catch (error) {
       next(error);

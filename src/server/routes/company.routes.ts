@@ -15,6 +15,7 @@ router.get(
 
 router.put(
   '/settings',
+  requireRoles(['SUPER_ADMIN', 'HR_MANAGER']),
   validate(updateCompanySettingsSchema),
   CompanyController.updateSettings
 );

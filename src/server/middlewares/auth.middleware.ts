@@ -3,7 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { AppError } from './error.middleware';
-import { PrismaClient } from '@prisma/client';
+import { canApprove, isPlainStaff } from '../lib/access';
 
 
 
@@ -21,6 +21,10 @@ declare global {
     }
   }
 }
+
+/** Token times are whole seconds, so the password time is cut to a whole second too. */
+export const isOlderThanPassword = (iat: number | undefined, passwordChangedAt: Date | null) =>
+  Boolean(passwordChangedAt && (iat || 0) < Math.floor(passwordChangedAt.getTime() / 1000));
 
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -40,6 +44,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       role?: string; 
       companyId: string;
       isSuperAdmin?: boolean;
+      iat?: number;
     };
     
     if (!decoded.companyId) {
@@ -64,6 +69,19 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       companyId: effectiveCompanyId,
       isSuperAdmin
     };
+
+    // A login that HR switched off, deleted, or that has a newer password stops at once,
+    // not when its token runs out. The company and role are read fresh for the same reason.
+    if (!isSuperAdmin) {
+      const login = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { isActive: true, companyId: true, roleId: true, passwordChangedAt: true }
+      });
+      if (!login?.isActive || login.companyId !== decoded.companyId || isOlderThanPassword(decoded.iat, login.passwordChangedAt)) {
+        throw new AppError('Unauthorized', 401);
+      }
+      req.user.roleId = login.roleId;
+    }
 
     // If company is SUSPENDED, block all requests except fetching subscription status
     if (!req.user.isSuperAdmin && req.user.companyId !== 'PLATFORM_SUPER_ADMIN') {
@@ -96,15 +114,29 @@ export const requireSuperAdmin = (req: Request, res: Response, next: NextFunctio
   next();
 };
 
-// Deprecated: keeping for backwards compatibility until all routes are updated
-export const requireRoles = (roles: string[]) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (req.user?.isSuperAdmin) return next();
-    if (!req.user || !req.user.roleId) {
-      return next(new AppError('Forbidden: Insufficient privileges', 403));
+/** For management pages: any role the company set up, but not the default Employee role. */
+export const requireRoles = (_roles: string[]) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (req.user?.isSuperAdmin) return next();
+      if (!req.user || await isPlainStaff(req.user)) {
+        return next(new AppError('Forbidden: Insufficient privileges', 403));
+      }
+      next();
+    } catch (error) {
+      next(error);
     }
-    next();
   };
+};
+
+/** For the approvals list: Super Admin, or a role with write or approve on Approvals. */
+export const requireApprover = async (req: Request, _res: Response, next: NextFunction) => {
+  try {
+    if (req.user && await canApprove(req.user)) return next();
+    next(new AppError('Forbidden: Missing write permission for approvals', 403));
+  } catch (error) {
+    next(error);
+  }
 };
 
 export const requirePermission = (moduleName: string, action: string) => {

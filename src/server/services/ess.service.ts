@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { PunchService } from './punch.service';
+import { StaffNewsService } from './staff-news.service';
 import { AppError } from '../middlewares/error.middleware';
 import { LeaveBalanceService } from './leave-balance.service';
 
@@ -239,12 +240,8 @@ export class EssService {
     const employee = await this.getEmployeeByUserId(userId);
     
     return prisma.payrollItem.findMany({
-      where: { employeeId: employee.id },
-      orderBy: { 
-        batch: {
-          month: 'desc'
-        }
-      },
+      where: { employeeId: employee.id, batch: { status: { in: ['APPROVED', 'PAID'] } } },
+      orderBy: [{ batch: { year: 'desc' } }, { batch: { month: 'desc' } }],
       include: {
         batch: true,
         employee: true
@@ -264,7 +261,7 @@ export class EssService {
   public static async submitLeaveRequest(userId: string, data: any) {
     const employee = await this.getEmployeeByUserId(userId);
     
-    return prisma.leaveRequest.create({
+    const leave = await prisma.leaveRequest.create({
       data: {
         employeeId: employee.id,
         leaveType: data.leaveType,
@@ -275,6 +272,8 @@ export class EssService {
         status: 'PENDING'
       }
     });
+    StaffNewsService.webChanged(employee.companyId, 'leaves');
+    return leave;
   }
 
   public static async cancelLeaveRequest(userId: string, leaveId: string) {

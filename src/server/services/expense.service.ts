@@ -1,6 +1,9 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { assertCanAskFor, assertCanChange, Login } from '../lib/access';
+import { StaffNewsService } from './staff-news.service';
+import { qatarDay } from '../lib/qatar-time';
 import { parsePaginationParams, buildPaginationMeta } from '../utils/query-builder';
 
 export class ExpenseService {
@@ -95,8 +98,9 @@ export class ExpenseService {
     };
   }
 
-  public static async submitExpense(companyId: string, data: any) {
-    const { employeeId, category, amount, description, claimDate } = data;
+  public static async submitExpense(companyId: string, data: any, login: Login) {
+    const { employeeId, category, amount, description, claimDate, receiptUrl } = data;
+    await assertCanAskFor(login, [employeeId]);
 
     const employee = await prisma.employee.findFirst({
       where: { id: employeeId, companyId }
@@ -112,20 +116,24 @@ export class ExpenseService {
         category,
         amount: Number(amount),
         description,
-        claimDate: new Date(claimDate),
+        claimDate: claimDate ? new Date(claimDate) : qatarDay(),
         status: 'PENDING_APPROVAL',
-        receiptUrl: null // Could add file upload later
+        receiptUrl: receiptUrl || null,
+        receiptAttached: Boolean(receiptUrl)
       }
     });
+    StaffNewsService.webChanged(companyId, 'expenses');
 
     return expense;
   }
 
-  public static async updateExpense(companyId: string, id: string, data: any) {
+  public static async updateExpense(companyId: string, id: string, data: any, login: Login) {
     const expense = await prisma.expenseClaim.findFirst({
-      where: { id, employee: { companyId } }
+      where: { id, employee: { companyId } },
+      include: { employee: { select: { userId: true } } }
     });
     if (!expense) throw new AppError('Expense claim not found', 404);
+    await assertCanChange(login, expense, data.status);
 
     const updateData: any = {};
     if (data.category) updateData.category = data.category;
@@ -134,17 +142,21 @@ export class ExpenseService {
     if (data.claimDate) updateData.claimDate = new Date(data.claimDate);
     if (data.status) updateData.status = data.status;
 
-    return prisma.expenseClaim.update({
+    const updated = await prisma.expenseClaim.update({
       where: { id },
       data: updateData
     });
+    await StaffNewsService.requestAnswered('EXPENSE', expense.status, updated);
+    return updated;
   }
 
-  public static async deleteExpense(companyId: string, id: string) {
+  public static async deleteExpense(companyId: string, id: string, login: Login) {
     const expense = await prisma.expenseClaim.findFirst({
-      where: { id, employee: { companyId } }
+      where: { id, employee: { companyId } },
+      include: { employee: { select: { userId: true } } }
     });
     if (!expense) throw new AppError('Expense claim not found', 404);
+    await assertCanChange(login, expense);
 
     return prisma.expenseClaim.delete({ where: { id } });
   }

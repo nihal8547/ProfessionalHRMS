@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import cron from 'node-cron';
 import { PrismaClient, DocType, EmployeeStatus } from '@prisma/client';
 import { addDays, startOfDay, endOfDay } from 'date-fns';
+import { shortDate, StaffNewsService } from '../services/staff-news.service';
 import { EmailService } from '../services/email.service';
 
 /**
@@ -15,10 +16,31 @@ const getTargetDateRange = (daysAhead: number) => {
   };
 };
 
+const PAPER: Record<DocType, string> = {
+  QID: 'Qatar ID', PASSPORT: 'Passport', HEALTH_CARD: 'Health card', DRIVING_LICENSE: 'Driving licence', VISA: 'Visa', OTHER: 'Paper'
+};
+
+/** News in the staff app for the person whose own paper ends soon. */
+const tellStaffAboutExpiry = async () => {
+  for (const days of [60, 30, 7]) {
+    const docs = await prisma.employeeDocument.findMany({
+      where: { employee: { status: EmployeeStatus.ACTIVE }, expiryDate: getTargetDateRange(days) }
+    });
+    await StaffNewsService.add(docs.map((doc) => ({
+      employeeId: doc.employeeId,
+      kind: 'PAPER' as const,
+      title: `${PAPER[doc.docType]} ends soon`,
+      body: `${shortDate(doc.expiryDate)}, in ${days} days`,
+      refId: doc.id
+    })));
+  }
+};
+
 export const runExpiryChecks = async () => {
   console.log('[Cron] Starting daily expiry checks...');
   
   const companies = await prisma.company.findMany();
+  await tellStaffAboutExpiry();
 
   for (const company of companies) {
     const alerts: { title: string, message: string }[] = [];

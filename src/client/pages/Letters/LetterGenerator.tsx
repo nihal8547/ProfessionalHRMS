@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Printer } from 'lucide-react';
+import { Printer, Smartphone } from 'lucide-react';
 import { format } from 'date-fns';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/AuthContext';
-import { Button, Choices, EmptyState, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import { Button, Choices, EmptyState, Field, Note, PageHeader, Panel, inputClass } from '@/components/ui';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { PaperFoot, PaperHead, SignatureLine } from '@/components/PaperHead';
 
@@ -20,6 +22,16 @@ const schema = z.object({
 
 type LetterFormValues = z.infer<typeof schema>;
 
+interface LetterRequest {
+  id: string;
+  employeeId: string;
+  letterType: LetterType;
+  language: Language;
+  addressee: string;
+  note?: string | null;
+  employee: { firstName: string; lastName: string };
+}
+
 const LETTERS: { value: LetterType; label: string; detail: string }[] = [
   { value: 'SALARY_CERTIFICATE', label: 'Salary certificate', detail: 'For banks' },
   { value: 'NOC_DRIVING', label: 'NOC for driving licence', detail: 'For the traffic department' },
@@ -28,12 +40,13 @@ const LETTERS: { value: LetterType; label: string; detail: string }[] = [
 ];
 
 export default function LetterGenerator() {
-  const { control, watch, formState: { errors } } = useForm<LetterFormValues>({
+  const { control, watch, setValue, formState: { errors } } = useForm<LetterFormValues>({
     resolver: zodResolver(schema),
     defaultValues: { employeeId: '' }
   });
 
   const { user } = useAuth();
+  const isPlainStaff = user?.role?.trim().toLowerCase() === 'employee';
   const selectedEmployeeId = watch('employeeId');
   const [letterType, setLetterType] = useState<LetterType>('SALARY_CERTIFICATE');
   const [language, setLanguage] = useState<Language>('BILINGUAL');
@@ -46,6 +59,56 @@ export default function LetterGenerator() {
       const res = await api.get('/employees?limit=1000');
       return res.data.data;
     }
+  });
+
+  // Letters that staff asked for in the mobile app
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const requestId = params.get('request');
+  const { data: requests = [] } = useQuery<LetterRequest[]>({
+    queryKey: ['letters', 'requests'],
+    queryFn: async () => (await api.get('/letters/requests')).data.data,
+    enabled: !isPlainStaff
+  });
+  const request = requests.find((r) => r.id === requestId);
+  useEffect(() => {
+    if (!request) return;
+    setValue('employeeId', request.employeeId);
+    setLetterType(request.letterType);
+    setLanguage(request.language);
+    setAddressee(request.addressee);
+    setIncludeSalary(request.letterType === 'SALARY_CERTIFICATE');
+  }, [request?.id]);
+
+  const send = useMutation({
+    mutationFn: async () => {
+      const amount = (value: unknown) => Number(value || 0);
+      const rows = [
+        { en: 'Basic salary', ar: 'الراتب الأساسي', amount: amount(employee.basicSalary) },
+        { en: 'Housing allowance', ar: 'بدل السكن', amount: amount(employee.housingAllowance) },
+        { en: 'Transport allowance', ar: 'بدل المواصلات', amount: amount(employee.transportAllowance) },
+        { en: 'Other allowances', ar: 'بدلات أخرى', amount: amount(employee.otherAllowances) }
+      ].filter((row) => row.amount > 0);
+      const total = rows.reduce((sum, row) => sum + row.amount, 0);
+      await api.post('/letters/issue', {
+        employeeId: employee.id,
+        letterType,
+        requestId: request?.employeeId === employee.id ? request?.id : null,
+        content: {
+          reference, date: currentDate, language, title, body,
+          addressee: { en: addressee, ar: arAddressee },
+          salary: includeSalary ? [...rows, { en: 'Total', ar: 'إجمالي الراتب', amount: total }] : null
+        }
+      });
+    },
+    onSuccess: () => {
+      toast({ title: 'Sent to the app', description: `${employee.firstName} can open it in Papers.`, type: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['letters'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-approvals'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-approvals-count'] });
+      setParams({});
+    },
+    onError: (error: any) => toast({ title: 'Not sent', description: error.response?.data?.message || 'Please try again.', type: 'error' })
   });
 
   const { data: settings } = useQuery({
@@ -132,6 +195,26 @@ export default function LetterGenerator() {
       <div className="grid items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)] print:m-0 print:block print:p-0">
         <Panel className="print:hidden">
           <div className="space-y-5">
+            {requests.length > 0 && (
+              <div>
+                <p className="mb-2 text-sm font-medium">Asked for in the app</p>
+                <div className="space-y-2">
+                  {requests.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-pressed={r.id === requestId}
+                      onClick={() => setParams({ request: r.id })}
+                      className={`w-full rounded-xl border px-4 py-3 text-left text-sm ${r.id === requestId ? 'border-primary bg-soft text-soft-foreground ring-1 ring-primary' : 'border-border hover:bg-muted'}`}
+                    >
+                      <span className="block font-medium">{r.employee.firstName} {r.employee.lastName}</span>
+                      <span className="block text-xs opacity-80">{LETTERS.find((l) => l.value === r.letterType)?.label}, for {r.addressee}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {request?.note && <Note>{request.note}</Note>}
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Which letter?</legend>
               <div className="space-y-2.5">
@@ -168,6 +251,9 @@ export default function LetterGenerator() {
               Show the salary details
             </label>
             <Button className="w-full" onClick={handlePrint} disabled={!employee}><Printer className="mr-2 h-4 w-4" />Print or save PDF</Button>
+            {!isPlainStaff && (
+              <Button className="w-full" variant="outline" onClick={() => send.mutate()} disabled={!employee} isLoading={send.isPending}><Smartphone className="mr-2 h-4 w-4" />Send to the staff app</Button>
+            )}
           </div>
         </Panel>
 

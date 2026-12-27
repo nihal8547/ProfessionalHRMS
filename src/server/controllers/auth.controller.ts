@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { AppError } from '../middlewares/error.middleware';
+import { isOlderThanPassword } from '../middlewares/auth.middleware';
 import { EmailService } from '../services/email.service';
 
 
@@ -150,7 +151,7 @@ export class AuthController {
         throw new AppError('Refresh token missing', 401);
       }
 
-      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as { id: string };
+      const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as { id: string; iat?: number };
       let user = await prisma.user.findUnique({ 
         where: { id: decoded.id },
         include: {
@@ -195,6 +196,10 @@ export class AuthController {
 
       if ((user as any).isActive === false) {
         throw new AppError('Your account has been deactivated. Please contact HR.', 403);
+      }
+
+      if (isOlderThanPassword(decoded.iat, user.passwordChangedAt)) {
+        throw new AppError('Your password was changed. Please sign in again.', 401);
       }
 
       const { accessToken, refreshToken: newRefreshToken } = generateTokens({
@@ -502,7 +507,7 @@ export class AuthController {
       if (user) {
         await prisma.user.update({
           where: { id: user.id },
-          data: { password: hashedPassword }
+          data: { password: hashedPassword, passwordChangedAt: new Date() }
         });
       } else if (superAdmin) {
         await prisma.superAdmin.update({

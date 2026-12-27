@@ -1,8 +1,13 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient, OvertimeRateType } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { assertCanAskFor, assertCanChange, Login } from '../lib/access';
+import { StaffNewsService } from './staff-news.service';
 
 
+
+/** The platform admin is not a company login, so it cannot be stored as the approver. */
+export const approverId = (login: Login) => (login.isSuperAdmin ? null : login.id);
 
 export class OvertimeService {
   public static async getOvertimes(companyId: string, query?: any) {
@@ -17,8 +22,9 @@ export class OvertimeService {
     return records;
   }
 
-  public static async logOvertime(companyId: string, data: any) {
+  public static async logOvertime(companyId: string, data: any, login: Login) {
     const { employeeId, date, hours, rateType, reason } = data;
+    await assertCanAskFor(login, [data.employeeId]);
 
     if (Number(hours) > 12) {
       throw new AppError('Overtime hours cannot exceed 12 hours per day', 400);
@@ -56,12 +62,14 @@ export class OvertimeService {
         status: 'PENDING'
       }
     });
+    StaffNewsService.webChanged(companyId, 'overtimes');
 
     return record;
   }
 
-  public static async logBulkOvertime(companyId: string, entries: any[]) {
-    const employeeIds = Array.from(new Set(entries.map((e) => e.employeeId)));
+  public static async logBulkOvertime(companyId: string, entries: any[], login: Login) {
+    const employeeIds = Array.from(new Set(entries.map((e) => e.employeeId as string)));
+    await assertCanAskFor(login, employeeIds);
     const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
     const employees = await prisma.employee.findMany({
       where: isSuper ? { id: { in: employeeIds } } : { id: { in: employeeIds }, companyId }
@@ -104,7 +112,7 @@ export class OvertimeService {
     );
   }
 
-  public static async updateOvertime(companyId: string, id: string, data: any) {
+  public static async updateOvertime(companyId: string, id: string, data: any, login: Login) {
     const { hours, rateType, reason } = data;
 
     if (hours && Number(hours) > 12) {
@@ -120,7 +128,15 @@ export class OvertimeService {
       throw new AppError('Overtime record not found', 404);
     }
 
-    let updateData: any = { ...data };
+    await assertCanChange(login, record, data.status);
+
+    // Only these fields may change. The person, the pay and the payroll link never come from the request.
+    const updateData: any = {};
+    if (data.reason !== undefined) updateData.reason = data.reason;
+    if (data.status && data.status !== record.status) {
+      updateData.status = data.status;
+      updateData.approvedById = data.status === 'APPROVED' ? approverId(login) : null;
+    }
     if (data.date) {
       updateData.date = new Date(data.date);
     }
@@ -144,10 +160,11 @@ export class OvertimeService {
       data: updateData
     });
 
+    await StaffNewsService.requestAnswered('OVERTIME', record.status, updatedRecord);
     return updatedRecord;
   }
 
-  public static async deleteOvertime(companyId: string, id: string) {
+  public static async deleteOvertime(companyId: string, id: string, login: Login) {
     const record = await prisma.overtimeRecord.findUnique({
       where: { id },
       include: { employee: true }
@@ -157,6 +174,7 @@ export class OvertimeService {
       throw new AppError('Overtime record not found', 404);
     }
 
+    await assertCanChange(login, record);
     await prisma.overtimeRecord.delete({
       where: { id }
     });

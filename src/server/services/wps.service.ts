@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient, PayrollStatus, EmployeeStatus } from '@prisma/client';
+import { StaffNewsService } from './staff-news.service';
 import { AppError } from '../middlewares/error.middleware';
 import { format } from 'date-fns';
 
@@ -270,6 +271,7 @@ export class WpsService {
       return createdBatch;
     });
 
+    await this.tellStaff(batch.id, month, year);
     return batch;
   }
 
@@ -369,9 +371,20 @@ export class WpsService {
     const payroll = await prisma.payrollBatch.findFirst({ where: { id, companyId } });
     if (!payroll) throw new AppError('Payroll Batch not found', 404);
 
-    return prisma.payrollBatch.update({
+    const updated = await prisma.payrollBatch.update({
       where: { id },
       data: { status }
     });
+    const shown: PayrollStatus[] = [PayrollStatus.APPROVED, PayrollStatus.PAID];
+    if (shown.includes(status) && !shown.includes(payroll.status)) await this.tellStaff(id, payroll.month, payroll.year);
+    return updated;
+  }
+
+  private static async tellStaff(batchId: string, month: number, year: number) {
+    const items = await prisma.payrollItem.findMany({ where: { batchId }, select: { id: true, employeeId: true } });
+    const name = new Date(Date.UTC(year, month - 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    await StaffNewsService.add(items.map((item) => ({
+      employeeId: item.employeeId, kind: 'PAYSLIP' as const, title: 'Your payslip is ready', body: name, refId: item.id
+    })));
   }
 }

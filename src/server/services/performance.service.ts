@@ -1,6 +1,8 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient, DisciplinaryType } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
+import { isPlainStaff, Login } from '../lib/access';
+import { StaffNewsService } from './staff-news.service';
 
 
 
@@ -106,7 +108,7 @@ export class PerformanceService {
       throw new AppError('Employee not found in your company', 404);
     }
 
-    return prisma.performanceAppraisal.create({
+    const review = await prisma.performanceAppraisal.create({
       data: {
         employeeId: data.employeeId,
         reviewerId,
@@ -116,13 +118,21 @@ export class PerformanceService {
         status: 'SELF_EVALUATION_PENDING'
       }
     });
+    await StaffNewsService.add({
+      employeeId: review.employeeId, kind: 'REVIEW', title: 'Write your self review', body: review.reviewPeriod, refId: review.id
+    });
+    return review;
   }
 
-  public static async submitSelfEvaluation(companyId: string, appraisalId: string, selfEvaluation: any) {
+  public static async submitSelfEvaluation(companyId: string, appraisalId: string, selfEvaluation: any, login: Login) {
+    const own = await isPlainStaff(login) ? { userId: login.id } : {};
     const appraisal = await prisma.performanceAppraisal.findFirst({
-      where: { id: appraisalId, employee: { companyId } }
+      where: { id: appraisalId, employee: { companyId, ...own } }
     });
     if (!appraisal) throw new AppError('Appraisal not found', 404);
+    if (!['SELF_EVALUATION_PENDING', 'OVERDUE'].includes(appraisal.status)) {
+      throw new AppError('This self review is already sent.', 400);
+    }
 
     return prisma.performanceAppraisal.update({
       where: { id: appraisalId },
@@ -140,7 +150,7 @@ export class PerformanceService {
     });
     if (!appraisal) throw new AppError('Appraisal not found', 404);
 
-    return prisma.performanceAppraisal.update({
+    const review = await prisma.performanceAppraisal.update({
       where: { id: appraisalId },
       data: {
         managerEvaluation,
@@ -150,12 +160,17 @@ export class PerformanceService {
         status: 'COMPLETED'
       }
     });
+    await StaffNewsService.add({
+      employeeId: review.employeeId, kind: 'REVIEW', title: 'Your review is ready', body: review.reviewPeriod, refId: review.id
+    });
+    return review;
   }
 
-  public static async getAppraisals(companyId: string) {
+  public static async getAppraisals(companyId: string, login: Login) {
+    const own = await isPlainStaff(login) ? { userId: login.id } : {};
     return prisma.performanceAppraisal.findMany({
       where: {
-        employee: { companyId }
+        employee: { companyId, ...own }
       },
       include: { employee: true, template: true },
       orderBy: { createdAt: 'desc' }
