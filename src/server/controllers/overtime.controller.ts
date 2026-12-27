@@ -21,6 +21,20 @@ export class OvertimeController {
       next(error);
     }
   }
+
+  public static async logBulkOvertime(req: Request, res: Response, next: NextFunction) {
+    try {
+      const companyId = req.user!.companyId;
+      const result = await OvertimeService.logBulkOvertime(companyId, req.body.entries);
+      res.status(201).json({
+        success: true,
+        data: result,
+        message: `${result.length} overtime record(s) submitted successfully`
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
   public static async updateOvertime(req: Request, res: Response, next: NextFunction) {
     try {
       const companyId = req.user!.companyId;

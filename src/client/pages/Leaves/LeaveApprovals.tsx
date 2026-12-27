@@ -129,12 +129,12 @@ export default function LeaveApprovals() {
     { 
       header: 'Leave Type', 
       accessor: (row: any) => (
-        <span className={`px-2 py-1 rounded text-xs font-medium border ${
-          row.leaveType === 'SICK' ? 'bg-red-50 text-red-700 border-red-200' : 
-          row.leaveType === 'ANNUAL' ? 'bg-blue-50 text-blue-700 border-blue-200' : 
-          row.leaveType === 'MATERNITY' ? 'bg-purple-50 text-purple-700 border-purple-200' :
-          row.leaveType === 'UNPAID' ? 'bg-gray-100 text-gray-700 border-gray-300' :
-          'bg-orange-50 text-orange-700 border-orange-200'
+        <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
+          row.leaveType === 'SICK' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' : 
+          row.leaveType === 'ANNUAL' ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20' : 
+          row.leaveType === 'MATERNITY' ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20' :
+          row.leaveType === 'UNPAID' ? 'bg-muted text-muted-foreground border-border' :
+          'bg-[#F7931E]/12 text-[#C26D08] dark:text-[#F7931E] border-[#F7931E]/25'
         }`}>
           {row.leaveType}
         </span>

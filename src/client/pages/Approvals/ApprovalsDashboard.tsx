@@ -188,15 +188,15 @@ export default function ApprovalsDashboard() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2 bg-card border border-border rounded-lg p-1">
+        <div className="flex flex-wrap items-center gap-1 bg-muted/50 border border-border rounded-xl p-1">
           {["ALL", "LEAVE", "LOAN", "EXPENSE", "OVERTIME"].map((type) => (
             <button
               key={type}
               onClick={() => setFilterType(type)}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 filterType === type
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-card text-foreground shadow-xs border border-border"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {type === "ALL" ? "All Requests" : `${type}s`}
@@ -205,12 +205,12 @@ export default function ApprovalsDashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <StatusCard
           title="Total Pending"
           value={approvals.length}
           icon={Clock}
-          variant="warning"
+          variant="orange"
         />
         <StatusCard
           title="Leaves"

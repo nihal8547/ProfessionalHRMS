@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { OvertimeController } from '../controllers/overtime.controller';
 import { requireAuth, requirePermission } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validate.middleware';
-import { logOvertimeSchema, updateOvertimeSchema } from '../schemas/overtime.schema';
+import { logOvertimeSchema, logBulkOvertimeSchema, updateOvertimeSchema } from '../schemas/overtime.schema';
 
 const router = Router();
 
@@ -19,6 +19,13 @@ router.post(
   requirePermission('attendance', 'write'),
   validate(logOvertimeSchema),
   OvertimeController.logOvertime
+);
+
+router.post(
+  '/bulk',
+  requirePermission('attendance', 'write'),
+  validate(logBulkOvertimeSchema),
+  OvertimeController.logBulkOvertime
 );
 
 router.put(

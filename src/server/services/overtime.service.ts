@@ -60,6 +60,50 @@ export class OvertimeService {
     return record;
   }
 
+  public static async logBulkOvertime(companyId: string, entries: any[]) {
+    const employeeIds = Array.from(new Set(entries.map((e) => e.employeeId)));
+    const isSuper = companyId === 'PLATFORM_SUPER_ADMIN' || !companyId;
+    const employees = await prisma.employee.findMany({
+      where: isSuper ? { id: { in: employeeIds } } : { id: { in: employeeIds }, companyId }
+    });
+    const empMap = new Map(employees.map((e) => [e.id, e]));
+
+    const recordsToCreate = entries.map((entry, idx) => {
+      const { employeeId, date, hours, rateType = 'DAY_REGULAR', reason } = entry;
+      if (Number(hours) > 12) {
+        throw new AppError(`Entry #${idx + 1}: Overtime hours cannot exceed 12 hours per day`, 400);
+      }
+      const employee = empMap.get(employeeId);
+      if (!employee) {
+        throw new AppError(`Entry #${idx + 1}: Employee not found`, 404);
+      }
+      const basicSalary = Number(employee.basicSalary);
+      if (basicSalary <= 0) {
+        throw new AppError(`Entry #${idx + 1}: ${employee.firstName} ${employee.lastName} does not have a basic salary configured`, 400);
+      }
+
+      const hourlyRate = (basicSalary / 30) / 8;
+      const multiplier = rateType === 'DAY_REGULAR' ? 1.25 : 1.50;
+      const totalAmount = hourlyRate * multiplier * Number(hours);
+
+      return {
+        employeeId,
+        date: new Date(date),
+        hours: Number(hours),
+        rateType: rateType as OvertimeRateType,
+        multiplier,
+        hourlyRate,
+        totalAmount,
+        reason: reason || '',
+        status: 'PENDING' as const
+      };
+    });
+
+    return prisma.$transaction(
+      recordsToCreate.map((data) => prisma.overtimeRecord.create({ data }))
+    );
+  }
+
   public static async updateOvertime(companyId: string, id: string, data: any) {
     const { hours, rateType, reason } = data;
 

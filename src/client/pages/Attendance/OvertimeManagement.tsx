@@ -59,8 +59,8 @@ export default function OvertimeManagement() {
     { 
       header: 'Rate Type', 
       accessor: (row: any) => (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-          row.rateType === 'DAY_REGULAR' ? 'bg-slate-100 text-slate-700' : 'bg-indigo-100 text-indigo-700'
+        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+          row.rateType === 'DAY_REGULAR' ? 'bg-muted text-foreground' : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400'
         }`}>
           {row.rateType === 'DAY_REGULAR' ? 'Regular (1.25x)' : 'Night/Weekend (1.50x)'}
         </span>
@@ -69,7 +69,7 @@ export default function OvertimeManagement() {
     { 
       header: 'Payout Amount', 
       accessor: (row: any) => (
-        <span className="font-mono font-medium text-green-600">
+        <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
           QAR {Number(row.totalAmount).toFixed(2)}
         </span>
       )
@@ -79,13 +79,13 @@ export default function OvertimeManagement() {
       header: 'Status', 
       accessor: (row: any) => {
         const colors: any = {
-          PENDING: 'bg-yellow-100 text-yellow-800',
-          APPROVED: 'bg-green-100 text-green-800',
-          REJECTED: 'bg-red-100 text-red-800',
-          PAID_IN_PAYROLL: 'bg-blue-100 text-blue-800'
+          PENDING: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+          APPROVED: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+          REJECTED: 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
+          PAID_IN_PAYROLL: 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
         };
         return (
-          <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${colors[row.status]}`}>
+          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${colors[row.status]}`}>
             {row.status.replace(/_/g, ' ')}
           </span>
         );

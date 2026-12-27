@@ -71,7 +71,10 @@ export class AuthController {
 
       const user = await prisma.user.findFirst({ 
         where: { email: { equals: cleanEmail, mode: 'insensitive' } },
-        include: { role: { include: { permissions: true } } }
+        include: {
+          role: { include: { permissions: true } },
+          company: { select: { id: true, nameEn: true, nameAr: true, logoUrl: true, crNumber: true } }
+        }
       });
       if (!user) {
         throw new AppError('Invalid email or password', 401);
@@ -117,17 +120,21 @@ export class AuthController {
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
       });
 
+      const isMobileClient = req.headers['x-client-type'] === 'mobile';
+
       res.status(200).json({
         success: true,
         message: 'Logged in successfully',
         accessToken,
+        ...(isMobileClient ? { refreshToken } : {}),
         user: {
           id: user.id,
           email: user.email,
           roleId: user.roleId,
           companyId: user.companyId,
           role: user.role?.name || 'EMPLOYEE',
-          permissions: formatPermissions(user.role?.permissions || [])
+          permissions: formatPermissions(user.role?.permissions || []),
+          company: user.company || null
         }
       });
     } catch (error) {
@@ -137,7 +144,8 @@ export class AuthController {
 
   public static async refresh(req: Request, res: Response, next: NextFunction) {
     try {
-      const refreshToken = req.cookies.refreshToken;
+      const isMobileClient = req.headers['x-client-type'] === 'mobile';
+      const refreshToken = req.cookies.refreshToken || req.body?.refreshToken;
       if (!refreshToken) {
         throw new AppError('Refresh token missing', 401);
       }
@@ -145,7 +153,10 @@ export class AuthController {
       const decoded = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as { id: string };
       let user = await prisma.user.findUnique({ 
         where: { id: decoded.id },
-        include: { role: { include: { permissions: true } } }
+        include: {
+          role: { include: { permissions: true } },
+          company: { select: { id: true, nameEn: true, nameAr: true, logoUrl: true, crNumber: true } }
+        }
       });
 
       if (!user) {
@@ -167,6 +178,7 @@ export class AuthController {
           return res.status(200).json({
             success: true,
             accessToken,
+            ...(isMobileClient ? { refreshToken: newRefreshToken } : {}),
             user: {
               id: superAdmin.id,
               email: superAdmin.email,
@@ -202,13 +214,15 @@ export class AuthController {
       res.status(200).json({
         success: true,
         accessToken,
+        ...(isMobileClient ? { refreshToken: newRefreshToken } : {}),
         user: {
           id: user.id,
           email: user.email,
           roleId: user.roleId,
           companyId: user.companyId,
           role: user.role?.name || 'EMPLOYEE',
-          permissions: formatPermissions(user.role?.permissions || [])
+          permissions: formatPermissions(user.role?.permissions || []),
+          company: user.company || null
         }
       });
     } catch (error) {

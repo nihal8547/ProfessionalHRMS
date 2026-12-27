@@ -33,10 +33,10 @@ export default function ExpiryTracker() {
 
 
   const getStatusColor = (days: number) => {
-    if (days <= 7) return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border-red-200';
-    if (days <= 15) return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400 border-orange-200';
-    if (days <= 30) return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400 border-yellow-200';
-    return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200';
+    if (days <= 7) return 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20';
+    if (days <= 15) return 'bg-[#F7931E]/12 text-[#C26D08] dark:text-[#F7931E] border-[#F7931E]/25';
+    if (days <= 30) return 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20';
+    return 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20';
   };
 
   const columns: any[] = [
@@ -70,25 +70,25 @@ export default function ExpiryTracker() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <ShieldAlert className="h-6 w-6 mr-2 text-destructive" />
+          <h1 className="text-[16px] sm:text-[18px] font-semibold text-foreground flex items-center gap-2 tracking-tight">
+            <ShieldAlert className="h-5 w-5 text-[#F7931E]" />
             Compliance Tracker
           </h1>
-          <p className="text-sm text-muted-foreground">Monitor expiring documents and company registrations.</p>
+          <p className="text-[13px] text-muted-foreground mt-0.5">Monitor expiring documents and company registrations.</p>
         </div>
         
-        <div className="flex space-x-2 bg-card p-1 rounded-lg border border-border shadow-sm">
+        <div className="flex space-x-1 bg-muted/50 p-1 rounded-xl border border-border">
           {[7, 15, 30, 60].map(days => (
             <button
               key={days}
               onClick={() => setTimeframe(days)}
-              className={`px-3 py-1.5 text-sm font-medium rounded-md transition-all ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 timeframe === days 
-                  ? 'bg-primary text-primary-foreground shadow' 
-                  : 'text-muted-foreground hover:bg-muted'
+                  ? 'bg-card text-foreground shadow-xs border border-border' 
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {days} Days
@@ -107,9 +107,9 @@ export default function ExpiryTracker() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+              className={`whitespace-nowrap pb-3 px-1 border-b-2 font-medium text-[13px] transition-colors cursor-pointer ${
                 activeTab === tab.id
-                  ? 'border-primary text-primary'
+                  ? 'border-[#F7931E] text-[#F7931E] font-semibold'
                   : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
               }`}
             >

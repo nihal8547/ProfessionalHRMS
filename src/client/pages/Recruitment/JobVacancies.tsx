@@ -72,50 +72,50 @@ export default function JobVacancies() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Job Vacancies</h2>
-          <p className="text-sm text-slate-500">Manage public job postings and vacancies.</p>
+          <h2 className="text-[16px] sm:text-[18px] font-semibold tracking-tight text-foreground">Job Vacancies</h2>
+          <p className="text-[13px] text-muted-foreground">Manage public job postings and vacancies.</p>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => window.open(publicLink, '_blank')} className="flex items-center">
-            <Eye className="w-4 h-4 mr-2" /> View Public Page
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => window.open(publicLink, '_blank')} className="rounded-xl">
+            <Eye className="w-3.5 h-3.5 mr-1.5" /> View Public Page
           </Button>
-          <Button onClick={() => setIsModalOpen(true)} className="flex items-center">
-            <Plus className="w-4 h-4 mr-2" /> Post Vacancy
+          <Button size="sm" onClick={() => setIsModalOpen(true)} className="rounded-xl font-semibold">
+            <Plus className="w-3.5 h-3.5 mr-1.5" /> Post Vacancy
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {isLoading ? (
-          <div className="col-span-full py-12 text-center text-slate-500">Loading vacancies...</div>
+          <div className="col-span-full py-12 text-center text-muted-foreground">Loading vacancies...</div>
         ) : vacancies.length === 0 ? (
-          <div className="col-span-full py-12 text-center bg-white rounded-xl border border-slate-200">
-            <Briefcase className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-lg font-medium text-slate-900">No vacancies posted</h3>
-            <p className="text-slate-500 mb-4">Create your first job vacancy to start receiving applications.</p>
+          <div className="col-span-full py-12 text-center bg-card rounded-2xl border border-border">
+            <Briefcase className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
+            <h3 className="text-lg font-medium text-foreground">No vacancies posted</h3>
+            <p className="text-muted-foreground text-sm mb-4">Create your first job vacancy to start receiving applications.</p>
             <Button onClick={() => setIsModalOpen(true)}>Post a Vacancy</Button>
           </div>
         ) : (
           vacancies.map((vacancy: any) => (
-            <div key={vacancy.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-md transition-shadow">
+            <div key={vacancy.id} className="bg-card rounded-2xl border border-border overflow-hidden hover:shadow-md transition-all">
               <div className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <h3 className="font-bold text-lg text-slate-900">{vacancy.title}</h3>
-                    <p className="text-sm text-slate-500 font-medium">{vacancy.department}</p>
+                    <h3 className="font-bold text-lg text-foreground">{vacancy.title}</h3>
+                    <p className="text-sm text-muted-foreground font-medium">{vacancy.department}</p>
                   </div>
-                  <div className={`px-2 py-1 rounded text-xs font-medium ${vacancy.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                  <div className={`px-2.5 py-1 rounded-full text-xs font-semibold ${vacancy.isActive ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
                     {vacancy.isActive ? 'Active' : 'Closed'}
                   </div>
                 </div>
                 
                 <div className="space-y-2 mb-6">
-                  <div className="flex items-center text-sm text-slate-600">
-                    <MapPin className="w-4 h-4 mr-2 text-slate-400" />
+                  <div className="flex items-center text-sm text-muted-foreground">
+                    <MapPin className="w-4 h-4 mr-2 text-[#F7931E]" />
                     {vacancy.location || 'Remote / Not specified'}
                   </div>
-                  <div className="flex items-center text-sm text-slate-600">
-                    <Building className="w-4 h-4 mr-2 text-slate-400" />
+                  <div className="flex items-center text-sm text-muted-foreground">
+                    <Building className="w-4 h-4 mr-2 text-blue-500" />
                     {vacancy.employmentType || 'Full-time'}
                   </div>
                   <div className="flex items-center text-sm text-slate-600">
