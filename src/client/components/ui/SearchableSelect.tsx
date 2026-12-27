@@ -29,15 +29,15 @@ export function SearchableSelect<TFieldValues extends FieldValues>({
   
   const customClassNames: ClassNamesConfig<OptionType, boolean> = {
     control: (state) =>
-      `flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-        state.isFocused ? 'ring-2 ring-primary/50 border-primary' : ''
-      }`,
+      `flex w-full items-center justify-between rounded-lg border border-input bg-card min-h-[48px] px-3.5 py-1.5 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+ state.isFocused ? 'ring-2 ring-primary/50 border-primary' : ''
+ }`,
     menu: () =>
-      'mt-1 rounded-md border border-border bg-popover text-popover-foreground shadow-md z-50',
+      'mt-1 rounded-lg border border-border bg-popover text-popover-foreground shadow-md z-50',
     option: (state) =>
-      `relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 px-2 text-sm outline-none transition-colors ${
-        state.isFocused ? 'bg-muted text-foreground' : 'text-foreground'
-      } ${state.isSelected ? 'bg-primary/10 text-primary font-medium' : ''}`,
+      `relative flex w-full cursor-default select-none items-center rounded-sm py-2.5 px-3 text-sm outline-none transition-colors ${
+ state.isFocused ? 'bg-muted text-foreground' : 'text-foreground'
+ } ${state.isSelected ? 'bg-primary/10 text-primary font-medium' : ''}`,
     singleValue: () => 'text-foreground text-sm',
     input: () => 'text-foreground text-sm',
     placeholder: () => 'text-muted-foreground text-sm',

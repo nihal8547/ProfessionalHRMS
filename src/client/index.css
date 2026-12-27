@@ -4,101 +4,131 @@
  
 @layer base {
   :root {
-    --app-canvas: 0 0% 94%;          /* #F0F0F0 outer page canvas */
-    --app-surface: 0 0% 100%;        /* #FFFFFF main rounded shell */
-    --sidebar-bg: 240 6% 97%;        /* #F7F7F8 light grey sidebar */
-
-    --background: 0 0% 100%;         /* #FFFFFF */
-    --foreground: 0 0% 7%;           /* #111111 */
-
-    --card: 0 0% 100%;               /* #FFFFFF */
-    --card-foreground: 0 0% 7%;      /* #111111 */
- 
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
- 
-    /* Primary near-black (#1F1F1F) for primary buttons */
-    --primary: 0 0% 12%;
-    --primary-foreground: 0 0% 100%;
-
-    /* Brand & Accent Tokens */
-    --brand-orange: 32 93% 54%;      /* #F7931E */
-    --accent-blue: 217 91% 60%;      /* #3B82F6 */
-    --accent-magenta: 330 81% 60%;   /* #EC4899 */
-    --accent-indigo: 243 75% 59%;    /* #4F46E5 */
-    --accent-green: 160 84% 39%;     /* #10B981 */
- 
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 0 0% 12%;
- 
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;  /* #6B7280 */
- 
-    --accent: 220 14% 96%;
-    --accent-foreground: 0 0% 12%;
- 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 0 0% 93%;              /* #EEEEEE */
-    --input: 0 0% 90%;               /* #E5E5E5 */
-    --ring: 32 93% 54%;              /* #F7931E focus ring */
- 
-    --radius: 0.75rem;               /* 12px cards */
+    --app-canvas: 168.0 18.5% 94.7%; /* #EFF4F3 */
+    --app-surface: 168.0 18.5% 94.7%; /* #EFF4F3 */
+    --sidebar-bg: 184.6 70.3% 14.5%; /* #0B3B3F */
+    --sidebar-tile: 185.1 51.3% 22.5%; /* #1C5257 */
+    --sidebar-line: 184.5 38.7% 26.9%; /* #2A5B5F */
+    --background: 168.0 18.5% 94.7%; /* #EFF4F3 */
+    --foreground: 178.0 45.5% 12.9%; /* #12302F */
+    --card: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --card-foreground: 178.0 45.5% 12.9%; /* #12302F */
+    --popover: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --popover-foreground: 178.0 45.5% 12.9%; /* #12302F */
+    --primary: 182.4 72.5% 20.0%; /* #0E5558 */
+    --primary-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --soft: 173.3 32.1% 89.0%; /* #DAECEA */
+    --soft-foreground: 184.6 70.3% 14.5%; /* #0B3B3F */
+    --wait: 43.2 87.7% 87.3%; /* #FBEBC2 */
+    --wait-foreground: 39.8 100.0% 21.0%; /* #6B4700 */
+    --bad: 340.9 61.1% 92.9%; /* #F8E2E9 */
+    --bad-foreground: 341.1 73.4% 33.9%; /* #96173F */
+    --bar: 178.1 52.5% 35.5%; /* #2B8A87 */
+    --secondary: 170.0 13.6% 91.4%; /* #E6ECEB */
+    --secondary-foreground: 178.0 45.5% 12.9%; /* #12302F */
+    --muted: 170.0 13.6% 91.4%; /* #E6ECEB */
+    --muted-foreground: 177.4 13.1% 34.3%; /* #4C6362 */
+    --accent: 173.3 32.1% 89.0%; /* #DAECEA */
+    --accent-foreground: 184.6 70.3% 14.5%; /* #0B3B3F */
+    --destructive: 341.1 73.4% 33.9%; /* #96173F */
+    --destructive-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --border: 168.0 14.7% 86.7%; /* #D8E2E0 */
+    --input: 172.5 14.0% 66.3%; /* #9DB5B2 */
+    --ring: 42.1 69.2% 51.6%; /* #D9A62E */
   }
- 
+
   .dark {
-    --app-canvas: 240 10% 4%;        /* #09090B */
-    --app-surface: 240 7% 8%;        /* #131316 */
-    --sidebar-bg: 240 6% 10%;        /* #18181B */
-
-    --background: 240 7% 8%;
-    --foreground: 0 0% 96%;
- 
-    --card: 240 6% 10%;
-    --card-foreground: 0 0% 96%;
- 
-    --popover: 240 6% 10%;
-    --popover-foreground: 0 0% 96%;
- 
-    --primary: 0 0% 96%;
-    --primary-foreground: 0 0% 9%;
-
-    --brand-orange: 32 93% 56%;
-    --accent-blue: 217 91% 65%;
-    --accent-magenta: 330 81% 65%;
-    --accent-indigo: 243 75% 67%;
-    --accent-green: 160 84% 45%;
- 
-    --secondary: 240 4% 16%;
-    --secondary-foreground: 0 0% 96%;
- 
-    --muted: 240 4% 16%;
-    --muted-foreground: 240 5% 65%;
- 
-    --accent: 240 4% 16%;
-    --accent-foreground: 0 0% 96%;
- 
-    --destructive: 0 63% 38%;
-    --destructive-foreground: 0 0% 98%;
- 
-    --border: 240 4% 18%;
-    --input: 240 4% 20%;
-    --ring: 32 93% 56%;
+    --app-canvas: 184.8 55.6% 8.8%; /* #0A2123 */
+    --app-surface: 184.8 55.6% 8.8%; /* #0A2123 */
+    --sidebar-bg: 185.7 63.6% 6.5%; /* #06191B */
+    --sidebar-tile: 184.6 49.4% 15.5%; /* #14383B */
+    --sidebar-line: 184.5 40.8% 19.2%; /* #1D4245 */
+    --background: 184.8 55.6% 8.8%; /* #0A2123 */
+    --foreground: 173.3 24.3% 92.7%; /* #E8F1F0 */
+    --card: 183.6 50.8% 12.7%; /* #102F31 */
+    --card-foreground: 173.3 24.3% 92.7%; /* #E8F1F0 */
+    --popover: 183.2 48.1% 15.1%; /* #143739 */
+    --popover-foreground: 173.3 24.3% 92.7%; /* #E8F1F0 */
+    --primary: 175.4 40.9% 68.8%; /* #8FD0CB */
+    --primary-foreground: 183.2 75.5% 9.6%; /* #06292B */
+    --soft: 182.4 47.6% 20.2%; /* #1B4A4C */
+    --soft-foreground: 173.3 39.1% 86.5%; /* #CFEAE7 */
+    --wait: 42.7 80.5% 16.1%; /* #4A3708 */
+    --wait-foreground: 43.2 87.7% 77.6%; /* #F8DC94 */
+    --bad: 337.4 57.0% 21.0%; /* #54172E */
+    --bad-foreground: 341.5 81.2% 87.5%; /* #F9C5D5 */
+    --bar: 176.9 38.0% 50.0%; /* #4FB0AB */
+    --secondary: 182.9 43.2% 18.6%; /* #1B4244 */
+    --secondary-foreground: 173.3 24.3% 92.7%; /* #E8F1F0 */
+    --muted: 182.9 43.2% 18.6%; /* #1B4244 */
+    --muted-foreground: 172.8 16.6% 70.4%; /* #A7C0BD */
+    --accent: 182.4 47.6% 20.2%; /* #1B4A4C */
+    --accent-foreground: 173.3 39.1% 86.5%; /* #CFEAE7 */
+    --destructive: 340.3 53.6% 49.0%; /* #C03A66 */
+    --destructive-foreground: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --border: 182.9 37.5% 22.0%; /* #234B4D */
+    --input: 176.9 20.4% 37.5%; /* #4C7371 */
+    --ring: 42.1 69.2% 51.6%; /* #D9A62E */
   }
 }
- 
+
 @layer base {
   * {
     @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-family: 'Readex Pro', 'Segoe UI', Tahoma, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-feature-settings: 'cv11', 'ss01';
-    letter-spacing: -0.011em;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Comfortable targets: every field is at least 46px high, every labelled button 40px. */
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']),
+  select {
+    min-height: 46px;
+  }
+  input,
+  select,
+  textarea {
+    border-color: hsl(var(--input));
+    background-color: hsl(var(--card));
+  }
+  input[type='file']::file-selector-button {
+    margin-right: 12px;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font: inherit;
+    font-weight: 500;
+    background: hsl(var(--soft));
+    color: hsl(var(--soft-foreground));
+  }
+  button[class*='px-'],
+  a[class*='rounded'][class*='px-'] {
+    min-height: 40px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #0e5558;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
@@ -119,21 +149,21 @@
   }
   
   .scrollbar-custom::-webkit-scrollbar-thumb {
-    background: #e4e4e7;
+    background: #b9cac7;
     border-radius: 9999px;
   }
   
   .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-    background: #d4d4d8;
+    background: #7e9795;
   }
 
   /* Dark mode scrollbar */
   .dark .scrollbar-custom::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: #234b4d;
   }
 
   .dark .scrollbar-custom::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: #4c7371;
   }
   
   /* Hide scrollbar */
@@ -271,4 +301,25 @@ body {
   width: 100%;
 }
 
+/* Full-screen layers must not pick up the gap that page stacks add between their children. */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
 
+/* The report grid wears the app's own colours, in light and dark. */
+.hrms-grid.ag-theme-alpine {
+  --ag-font-family: inherit;
+  --ag-font-size: 14px;
+  --ag-background-color: hsl(var(--card));
+  --ag-odd-row-background-color: hsl(var(--card));
+  --ag-foreground-color: hsl(var(--foreground));
+  --ag-header-background-color: hsl(var(--card));
+  --ag-header-foreground-color: hsl(var(--muted-foreground));
+  --ag-secondary-foreground-color: hsl(var(--muted-foreground));
+  --ag-row-hover-color: hsl(var(--muted));
+  --ag-border-color: hsl(var(--border));
+  --ag-row-border-color: hsl(var(--border));
+  --ag-alpine-active-color: hsl(var(--primary));
+  --ag-row-height: 46px;
+  --ag-header-height: 44px;
+}

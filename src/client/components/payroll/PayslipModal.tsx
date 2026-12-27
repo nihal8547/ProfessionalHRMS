@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { Button, IconAction } from '@/components/ui';
+import { PaperFoot, PaperHead, SignatureLine } from '@/components/PaperHead';
 
 interface PayslipProps {
   isOpen: boolean;
@@ -76,227 +78,98 @@ export default function PayslipModal({ isOpen, onClose, record, company }: Paysl
   const totalDeductions = absence + sick + otherDeduct;
   const netPay = record.netSalary !== undefined ? Number(record.netSalary) : (totalEarnings - totalDeductions);
 
+  const earned: [string, string, number][] = [
+    ['Basic salary', 'الراتب الأساسي', basic],
+    ['Housing', 'بدل السكن', housing],
+    ['Transport', 'بدل المواصلات', transport],
+    ['Other allowances', 'بدلات أخرى', otherAllow],
+    ['Overtime', 'ساعات إضافية', extraHours],
+  ];
+  const takenOff: [string, string, number][] = [
+    ['Absence', 'غياب', absence],
+    ['Sick leave', 'خصم مرضي', sick],
+    ['Loans and other', 'استقطاعات أخرى', otherDeduct],
+  ];
+
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm print:static print:bg-white print:p-0 print:m-0 print:z-auto print-modal-active">
-      <div className="bg-card w-full max-w-3xl rounded-xl border border-border shadow-2xl flex flex-col max-h-[92vh] print:border-none print:shadow-none print:w-full print:max-w-none print:max-h-none print:h-auto print:rounded-none print:m-0 print:p-0">
-        
-        {/* Modal Controls - Hidden when Printing */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border print:hidden bg-card">
-          <h2 className="text-lg font-semibold text-foreground">Salary Voucher / قسيمة الراتب</h2>
-          <div className="flex items-center space-x-2">
-            <button 
-              type="button"
-              onClick={handlePrint} 
-              className="px-3.5 py-1.5 bg-primary text-primary-foreground text-sm font-medium rounded-lg hover:bg-primary/90 flex items-center shadow-sm transition-colors"
-            >
-              <Printer className="h-4 w-4 mr-2" /> Print / Export PDF
-            </button>
-            <button 
-              type="button"
-              onClick={onClose} 
-              className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-sidebar/60 sm:items-center sm:p-4 print:static print:z-auto print:m-0 print:bg-white print:p-0 print-modal-active">
+      <div role="dialog" aria-modal="true" aria-label={`Payslip for ${emp.firstName} ${emp.lastName}`} className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-card shadow-2xl sm:rounded-2xl print:m-0 print:h-auto print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:p-0 print:shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 print:hidden">
+          <div>
+            <h2 className="text-xl font-medium text-foreground">Payslip for {emp.firstName} {emp.lastName}</h2>
+            <p className="text-sm text-muted-foreground">This is how it prints, in English and Arabic.</p>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button onClick={handlePrint}><Printer className="mr-2 h-4 w-4" />Print or save PDF</Button>
+            <IconAction label="Close" onClick={onClose}><X /></IconAction>
           </div>
         </div>
 
-        {/* Printable Payslip Body - Exact A4 Sheet */}
-        <div className="p-3 sm:p-8 overflow-y-auto overflow-x-auto print:overflow-visible print:p-0 text-black bg-white flex-1 print-document-sheet" id="payslip-content">
-          
-          {/* Company Header (from Company Settings) */}
-          {activeCompany.documentHeader ? (
-            <div className="mb-5 w-full flex justify-center border-b border-gray-200 pb-3">
-              <img 
-                src={activeCompany.documentHeader} 
-                alt="Company Header" 
-                className="w-full max-h-32 object-contain object-top" 
-              />
-            </div>
-          ) : (
-            <div className="flex justify-between items-center border-b-2 border-gray-800 pb-4 mb-5 gap-4">
-              <div className="flex items-center gap-3.5">
-                {activeCompany.logoUrl && (
-                  <div className="h-14 w-14 rounded-xl border border-gray-200 p-1 flex items-center justify-center shrink-0 bg-white shadow-xs">
-                    <img src={activeCompany.logoUrl} alt="Company Logo" className="h-full w-full object-contain" />
-                  </div>
-                )}
-                <div className="text-left">
-                  <h1 className="text-xl font-black uppercase text-blue-950 tracking-tight">
-                    {activeCompany.companyNameEn || activeCompany.nameEn || 'ALFA HOLDING W.L.L.'}
-                  </h1>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    CR No: <span className="font-semibold text-gray-900">{activeCompany.crNumber || '12345'}</span> | Est. ID: <span className="font-semibold text-gray-900">{activeCompany.computerCardNumber || activeCompany.establishmentCard || '67890'}</span>
-                  </p>
-                  {activeCompany.molEmployerId && (
-                    <p className="text-xs text-gray-600">
-                      MOL ID: <span className="font-semibold text-gray-900">{activeCompany.molEmployerId}</span>
-                    </p>
-                  )}
-                  <p className="text-xs text-gray-500">State of Qatar</p>
-                </div>
-              </div>
+        <div id="payslip-content" className="print-document-sheet flex-1 overflow-auto bg-white p-5 text-sm text-[#12282B] sm:p-8 print:overflow-visible print:p-0">
+          <PaperHead company={activeCompany} />
 
-              <div className="text-right" dir="rtl">
-                <h1 className="text-xl font-black text-blue-950 font-arabic">
-                  {activeCompany.companyNameAr || activeCompany.nameAr || 'شركة ألفا القابضة ذ.م.م'}
-                </h1>
-                <p className="text-xs text-gray-600 mt-0.5 font-arabic">
-                  س.ت: <span className="font-semibold text-gray-900">{activeCompany.crNumber || '١٢٣٤٥'}</span> | قيد منشأة: <span className="font-semibold text-gray-900">{activeCompany.computerCardNumber || activeCompany.establishmentCard || '٦٧٨٩٠'}</span>
-                </p>
-                <p className="text-xs text-gray-500 font-arabic">دولة قطر</p>
-              </div>
-            </div>
-          )}
-
-          {/* Document Title & Period */}
-          <div className="text-center bg-gray-50 border border-gray-200 rounded-lg py-2 px-4 mb-5">
-            <h2 className="text-base font-bold uppercase tracking-wider text-gray-900">
-              Salary Voucher / قسيمة الراتب
-            </h2>
-            <p className="text-xs font-semibold text-gray-600 mt-0.5">
-              Salary Period: <span className="text-blue-950 font-bold">{monthLabel}</span>
-            </p>
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="text-lg font-medium">Payslip, {monthLabel}</div>
+            <div dir="rtl" className="text-base">قسيمة الراتب</div>
           </div>
 
-          {/* Employee Information */}
-          <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 mb-5 p-3.5 rounded-lg bg-gray-50/70 border border-gray-200 text-xs">
-            <div className="flex justify-between border-b border-gray-200 pb-1">
-              <span className="font-semibold text-gray-600">Employee Name / الاسم:</span> 
-              <span className="font-bold text-gray-900">{emp.firstName} {emp.lastName}</span>
-            </div>
-            <div className="flex justify-between border-b border-gray-200 pb-1">
-              <span className="font-semibold text-gray-600">Employee Code / الرقم الوظيفي:</span> 
-              <span className="font-bold text-gray-900">{emp.empCode}</span>
-            </div>
-            <div className="flex justify-between border-b border-gray-200 pb-1">
-              <span className="font-semibold text-gray-600">Qatar ID (QID) / الرقم الشخصي:</span> 
-              <span className="font-mono font-bold text-gray-900">{emp.qidNumber}</span>
-            </div>
-            <div className="flex justify-between border-b border-gray-200 pb-1">
-              <span className="font-semibold text-gray-600">Department / القسم:</span> 
-              <span className="font-medium text-gray-900">{emp.department || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="font-semibold text-gray-600">Bank Name / اسم البنك:</span> 
-              <span className="font-medium text-gray-900">{emp.bankName || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="font-semibold text-gray-600">IBAN / الحساب البنكي:</span> 
-              <span className="font-mono text-gray-900">{emp.bankIban || 'N/A'}</span>
-            </div>
+          <dl className="mb-6 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-[#EEF3F1] p-4 sm:grid-cols-3 print:grid-cols-3">
+            {[
+              ['Name', 'الاسم', `${emp.firstName} ${emp.lastName}`],
+              ['Code', 'الرقم الوظيفي', emp.empCode],
+              ['Department', 'القسم', emp.department || 'N/A'],
+              ['Qatar ID', 'الرقم الشخصي', emp.qidNumber || 'N/A'],
+              ['Bank', 'البنك', emp.bankName || 'N/A'],
+              ['IBAN', 'الحساب البنكي', emp.bankIban || 'N/A'],
+            ].map(([en, ar, value]) => (
+              <div key={en} className="min-w-0">
+                <dt className="text-xs text-gray-600">{en} / <span dir="rtl">{ar}</span></dt>
+                <dd className="break-words font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mb-6 grid gap-8 sm:grid-cols-2 print:grid-cols-2">
+            <PayLines title="Earned" titleAr="الإيرادات" lines={earned} total={totalEarnings} />
+            <PayLines title="Taken off" titleAr="الاستقطاعات" lines={takenOff} total={totalDeductions} />
           </div>
 
-          {/* Salary Breakdown Table */}
-          <table className="w-full text-xs border-collapse border border-gray-300 mb-5">
-            <thead>
-              <tr className="bg-gray-100 text-gray-900">
-                <th className="border border-gray-300 p-2 text-left w-1/2 font-bold uppercase tracking-wide">
-                  Earnings (QAR) / الإيرادات والبدلات
-                </th>
-                <th className="border border-gray-300 p-2 text-left w-1/2 font-bold uppercase tracking-wide">
-                  Deductions (QAR) / الاستقطاعات والخصومات
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="border border-gray-300 p-0 align-top">
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Basic Salary / الراتب الأساسي</span>
-                    <span className="font-mono font-medium">{basic.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Housing Allowance / بدل السكن</span>
-                    <span className="font-mono font-medium">{housing.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Transport Allowance / بدل المواصلات</span>
-                    <span className="font-mono font-medium">{transport.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Other Allowances / بدلات أخرى</span>
-                    <span className="font-mono font-medium">{otherAllow.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2">
-                    <span>Overtime Pay / ساعات إضافية</span>
-                    <span className="font-mono font-medium">{extraHours.toFixed(2)}</span>
-                  </div>
-                </td>
-                <td className="border border-gray-300 p-0 align-top">
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Absence Deduction / غياب</span>
-                    <span className="font-mono font-medium text-red-600">{absence.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 border-b border-gray-200">
-                    <span>Sick Leave Deduction / خصم مرضي</span>
-                    <span className="font-mono font-medium text-red-600">{sick.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between p-2">
-                    <span>Other Deductions / استقطاعات أخرى</span>
-                    <span className="font-mono font-medium text-red-600">{otherDeduct.toFixed(2)}</span>
-                  </div>
-                </td>
-              </tr>
-              <tr className="bg-gray-100/80 font-bold">
-                <td className="border border-gray-300 p-2">
-                  <div className="flex justify-between">
-                    <span>Total Earnings / إجمالي الاستحقاق</span>
-                    <span className="font-mono text-blue-900">{totalEarnings.toFixed(2)}</span>
-                  </div>
-                </td>
-                <td className="border border-gray-300 p-2">
-                  <div className="flex justify-between">
-                    <span>Total Deductions / إجمالي الاستقطاع</span>
-                    <span className="font-mono text-red-700">{totalDeductions.toFixed(2)}</span>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Net Salary Payable */}
-          <div className="flex justify-between items-center bg-gray-900 text-white px-4 py-2.5 rounded-lg mb-6">
+          <div className="mb-10 flex items-center justify-between gap-4 rounded-xl bg-[#0B3B3F] px-5 py-4 text-white">
             <div>
-              <span className="text-xs font-bold tracking-wide uppercase">Net Payable Salary / صافي الراتب المستحق</span>
-              <p className="text-[10px] text-gray-300">Credited to employee bank account / مسير لحساب الموظف</p>
+              <div>{emp.firstName} gets</div>
+              <div dir="rtl" className="text-left text-xs">صافي الراتب المستحق</div>
             </div>
-            <span className="text-lg font-mono font-black tracking-tight">
-              QAR {netPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
+            <div className="text-2xl font-medium tabular-nums">{netPay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} QAR</div>
           </div>
 
-          {/* Document Footer / Signatures (from Company Settings) */}
-          {activeCompany.documentFooter ? (
-            <div className="mt-6 w-full flex justify-center">
-              <img 
-                src={activeCompany.documentFooter} 
-                alt="Company Footer" 
-                className="w-full max-h-32 object-contain object-bottom" 
-              />
+          <PaperFoot company={activeCompany}>
+            <div className="mt-16 grid grid-cols-2 gap-8">
+              <SignatureLine en="Employer signature" ar="توقيع صاحب العمل" note={activeCompany.companyNameEn} />
+              <SignatureLine en="Employee signature" ar="توقيع الموظف" note="I received my full salary." />
             </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-8 mt-8 pt-4 text-center text-xs border-t border-gray-300">
-              <div>
-                <div className="border-b border-gray-400 w-44 mx-auto mb-2"></div>
-                <p className="font-semibold text-gray-800">Employer Signature / توقيع صاحب العمل</p>
-                <p className="text-[10px] text-gray-500 mt-0.5">{activeCompany.companyNameEn || 'Authorized Signatory'}</p>
-              </div>
-              <div>
-                <div className="border-b border-gray-400 w-44 mx-auto mb-2"></div>
-                <p className="font-semibold text-gray-800">Employee Signature / توقيع الموظف</p>
-                <p className="text-[10px] text-gray-500 mt-0.5">I acknowledge receipt of full salary dues without reservation</p>
-              </div>
-            </div>
-          )}
+          </PaperFoot>
 
-          {/* Compliance Stamp */}
-          <div className="text-center text-[10px] text-gray-400 mt-6 print:block hidden">
-            Official Payslip generated via HRMS Platform &bull; Compliant with Qatar Labor Law No. 14 of 2004 &bull; Printed on {new Date().toLocaleDateString()}
+          <div className="mt-6 hidden text-center text-xs text-gray-500 print:block">
+            Under Qatar Labour Law No. 14 of 2004. Printed on {new Date().toLocaleDateString()}
           </div>
         </div>
       </div>
     </div>,
     document.body
+  );
+}
+
+function PayLines({ title, titleAr, lines, total }: { title: string; titleAr: string; lines: [string, string, number][]; total: number }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between font-medium"><span>{title}</span><span dir="rtl">{titleAr}</span></div>
+      {lines.map(([en, ar, amount]) => (
+        <div key={en} className="flex items-baseline justify-between gap-3 border-b border-gray-200 py-2">
+          <span>{en}<span dir="rtl" className="ml-2 text-xs text-gray-600">{ar}</span></span>
+          <span className="tabular-nums">{amount.toFixed(2)}</span>
+        </div>
+      ))}
+      <div className="flex justify-between py-2 font-medium"><span>Total</span><span className="tabular-nums">{total.toFixed(2)}</span></div>
+    </div>
   );
 }

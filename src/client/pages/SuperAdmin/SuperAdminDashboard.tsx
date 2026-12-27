@@ -1,29 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Activity, Building2, Home, LogOut, RefreshCw } from 'lucide-react';
 import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/AuthContext';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { SystemHealth } from '@/components/dev/SystemHealth';
 import {
-  Building2,
-  Users,
-  CreditCard,
-  TrendingUp,
-  ShieldCheck,
-  Search,
-  RefreshCw,
-  Sliders,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  LogOut,
-  ChevronRight,
-  X,
-  Mail,
-  Lock,
-  Loader2,
-  Calendar,
-  Layers,
-  ArrowRight
-} from 'lucide-react';
+  Button, Chip, Choices, Dialog, EmptyState, Field, Figures, KeyValues, LoadingState, Logo, Note, PageHeader,
+  Panel, PasswordInput, Progress, Sadu, SearchBox, Table, cn, inputClass, money, type Tone
+} from '@/components/ui';
 
 interface Tenant {
   id: string;
@@ -57,617 +44,304 @@ interface PlatformMetrics {
   monthlyRecurringRevenue: number;
 }
 
-export default function SuperAdminDashboard() {
-  const { user, login, logout } = useAuth();
-  const navigate = useNavigate();
+type PlanCode = NonNullable<Tenant['subscription']>['planCode'];
 
-  // Super Admin Login Form State
-  const [adminEmail, setAdminEmail] = useState('admin@webbea.qa');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
+const PLANS: { code: PlanCode; name: string; detail: string }[] = [
+  { code: 'STARTER', name: 'Starter', detail: '199 QAR a month, 20 people' },
+  { code: 'GROWTH', name: 'Growth', detail: '499 QAR a month, 100 people' },
+  { code: 'ENTERPRISE', name: 'Enterprise', detail: '999 QAR a month, 5,000 people' }
+];
 
-  // Platform Dashboard State
-  const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
-  const [tenants, setTenants] = useState<Tenant[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+const STATES: Record<string, { label: string; tone: Tone; meaning: string }> = {
+  ACTIVE: { label: 'Active', tone: 'ok', meaning: 'full access' },
+  TRIALING: { label: 'Free trial', tone: 'wait', meaning: '14 days' },
+  SUSPENDED: { label: 'Paused', tone: 'bad', meaning: 'nobody there can sign in' },
+  PAST_DUE: { label: 'Payment late', tone: 'wait', meaning: 'still open for now' },
+  EXPIRED: { label: 'Ended', tone: 'bad', meaning: 'the plan is finished' },
+  CANCELED: { label: 'Cancelled', tone: 'neutral', meaning: 'closed' }
+};
 
-  // Edit Subscription Modal State
-  const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
-  const [editPlanCode, setEditPlanCode] = useState<'STARTER' | 'GROWTH' | 'ENTERPRISE'>('GROWTH');
-  const [editStatus, setEditStatus] = useState<string>('ACTIVE');
-  const [extendDays, setExtendDays] = useState<number>(0);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+const FILTERS = ['ALL', 'ACTIVE', 'TRIALING', 'SUSPENDED', 'PAST_DUE', 'EXPIRED'];
 
-  const isSuperAdmin = user?.role === 'SUPER_ADMIN' || (user as any)?.isSuperAdmin || user?.companyId === 'PLATFORM_SUPER_ADMIN';
+const planName = (code?: string) => PLANS.find((p) => p.code === code)?.name || 'Growth';
+const shortDate = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-  // Load Dashboard Data
-  const loadPlatformData = async () => {
-    try {
-      setIsLoading(true);
-      const [metricsRes, tenantsRes] = await Promise.all([
-        api.get('/saas/admin/metrics'),
-        api.get('/saas/admin/tenants', {
-          params: {
-            search: searchTerm,
-            status: statusFilter !== 'ALL' ? statusFilter : undefined
-          }
-        })
-      ]);
+function StateChip({ tenant }: { tenant: Tenant }) {
+  const sub = tenant.subscription;
+  const state = STATES[sub?.status || 'TRIALING'];
+  return (
+    <Chip tone={state.tone}>
+      {state.label}{sub?.status === 'TRIALING' && `, ${sub.daysRemaining} days left`}
+    </Chip>
+  );
+}
 
-      setMetrics(metricsRes.data.data);
-      setTenants(tenantsRes.data.data.tenants);
-    } catch (err: any) {
-      console.error('Failed to load platform data:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+function PlatformLogin() {
+  const { login } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isSuperAdmin) {
-      loadPlatformData();
-      const interval = setInterval(() => {
-        loadPlatformData();
-      }, 15000);
-      return () => clearInterval(interval);
-    }
-  }, [isSuperAdmin, statusFilter]);
-
-  // Handle Search submit
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSuperAdmin) loadPlatformData();
-  };
-
-  // Super Admin Direct Login
-  const handleAdminLogin = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      setLoginLoading(true);
-      setLoginError(null);
-      const res = await api.post('/saas/admin/login', {
-        email: adminEmail,
-        password: adminPassword
-      });
-
+      setLoading(true);
+      setError(null);
+      const res = await api.post('/saas/admin/login', { email, password });
       login(res.data.data.accessToken, res.data.data.admin);
     } catch (err: any) {
-      setLoginError(err.response?.data?.message || 'Invalid admin credentials');
+      setError(err.response?.data?.message || 'The email or password is wrong.');
     } finally {
-      setLoginLoading(false);
+      setLoading(false);
     }
   };
 
-  // Open Edit Subscription Modal
-  const openEditModal = (tenant: Tenant) => {
-    setSelectedTenant(tenant);
-    setEditPlanCode(tenant.subscription?.planCode || 'GROWTH');
-    setEditStatus(tenant.subscription?.status || 'ACTIVE');
-    setExtendDays(0);
-    setUpdateMessage(null);
-  };
+  return (
+    <AuthLayout headline="Platform console" text="For the team that runs Alfa HRMS. Companies sign in on their own page." title="Platform sign in">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <div role="alert"><Note tone="bad">{error}</Note></div>}
+        <Field label="Admin email">
+          <input type="email" required autoComplete="username" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Password">
+          <PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Button type="submit" size="lg" className="w-full" isLoading={loading}>Sign in</Button>
+      </form>
+    </AuthLayout>
+  );
+}
 
-  // Save Tenant Subscription Changes
-  const handleSaveSubscription = async (e: React.FormEvent) => {
+function ManageCompany({ tenant, onClose }: { tenant: Tenant; onClose: () => void }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [planCode, setPlanCode] = useState<PlanCode>(tenant.subscription?.planCode || 'GROWTH');
+  const [status, setStatus] = useState<string>(tenant.subscription?.status || 'ACTIVE');
+  const [extendDays, setExtendDays] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedTenant) return;
-
     try {
-      setIsUpdating(true);
-      setUpdateMessage(null);
-
-      await api.put(`/saas/admin/tenants/${selectedTenant.id}/subscription`, {
-        planCode: editPlanCode,
-        status: editStatus,
+      setSaving(true);
+      setError(null);
+      await api.put(`/saas/admin/tenants/${tenant.id}/subscription`, {
+        planCode,
+        status,
         extendDays: extendDays > 0 ? extendDays : undefined
       });
-
-      setUpdateMessage('Subscription successfully updated!');
-      await loadPlatformData();
-      setTimeout(() => setSelectedTenant(null), 1200);
+      await queryClient.invalidateQueries({ queryKey: ['platform'] });
+      toast({ title: `${tenant.nameEn} is updated`, type: 'success' });
+      onClose();
     } catch (err: any) {
-      setUpdateMessage(err.response?.data?.message || 'Failed to update subscription');
+      setError(err.response?.data?.message || 'The change was not saved. Please try again.');
     } finally {
-      setIsUpdating(false);
+      setSaving(false);
     }
   };
 
-  // Render Login Card if not authenticated as Super Admin
-  if (!isSuperAdmin) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4 sm:p-6 text-foreground relative overflow-hidden">
-        {/* Glowing Background Blobs */}
-        <div className="absolute top-1/4 -left-20 w-96 h-96 bg-primary/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-1/4 -right-20 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+  const openWorkspace = () => {
+    localStorage.setItem('dev_selected_company_id', tenant.id);
+    queryClient.clear();
+    navigate('/');
+  };
 
-        <div className="w-full max-w-md relative z-10">
-          <div className="text-center mb-8">
-            <div className="inline-flex p-4 rounded-2xl bg-primary/10 border border-primary/20 shadow-xl mb-4">
-              <ShieldCheck className="h-10 w-10 text-primary" />
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white">
-              SaaS Control Plane
-            </h1>
-            <p className="text-sm text-slate-400 mt-2">
-              Webbea Multi-Tenant Platform Administration
-            </p>
-          </div>
-
-          <div className="bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl">
-            <form onSubmit={handleAdminLogin} className="space-y-5">
-              {loginError && (
-                <div className="p-3.5 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm font-medium flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{loginError}</span>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Super Admin Email
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Mail className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="email"
-                    value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    required
-                    className="block w-full pl-10 pr-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                    placeholder="admin@webbea.qa"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Platform Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="password"
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    required
-                    className="block w-full pl-10 pr-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-                    placeholder="••••••••••••"
-                  />
-                </div>
-                <div className="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[11px] flex items-center justify-between">
-                  <span>Default: <code>Admin@Webbea2026!</code></span>
-                  <button
-                    type="button"
-                    onClick={() => setAdminPassword('Admin@Webbea2026!')}
-                    className="text-primary hover:underline font-bold"
-                  >
-                    Auto-Fill
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loginLoading}
-                className="w-full py-3.5 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm shadow-lg shadow-primary/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-              >
-                {loginLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <>Sign In to SaaS Console <ArrowRight className="h-4 w-4" /></>}
-              </button>
-            </form>
-          </div>
-
-          <div className="mt-8 text-center text-xs text-slate-500">
-            Alfa HRMS SaaS • Multi-Tenant GCC Platform Engine
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Super Admin Control Plane Dashboard
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Top Header */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-primary/10 border border-primary/20 text-primary">
-                <ShieldCheck className="h-6 w-6" />
-              </span>
-              <div>
-                <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                  SaaS Platform Control Plane
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    Live GCC
-                  </span>
-                </h1>
-                <p className="text-xs text-slate-400">
-                  Manage all tenant workspaces, subscription tiers, and platform revenue
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={loadPlatformData}
-              disabled={isLoading}
-              className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
-              title="Refresh Platform Metrics"
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-
-            <button
-              onClick={() => navigate('/')}
-              className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-300 text-xs font-medium flex items-center gap-1.5 transition-colors"
-            >
-              <Layers className="h-4 w-4 text-primary" />
-              <span>Tenant View</span>
-            </button>
-
-            <button
-              onClick={() => {
-                logout();
-                navigate('/login');
-              }}
-              className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 text-rose-400 text-xs font-medium flex items-center gap-1.5 transition-colors"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign Out</span>
-            </button>
-          </div>
+    <Dialog
+      onClose={onClose}
+      title={tenant.nameEn}
+      description={`${tenant.primaryAdminEmail || 'No admin'}, since ${shortDate(tenant.createdAt)}`}
+      footer={
+        <>
+          <Button variant="outline" className="mr-auto" onClick={openWorkspace}>Open their workspace</Button>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="submit" form="manage-company" isLoading={saving}>Save changes</Button>
+        </>
+      }
+    >
+      <form id="manage-company" onSubmit={handleSave} className="space-y-5">
+        {error && <Note tone="bad">{error}</Note>}
+        <KeyValues
+          items={[
+            ['CR number', tenant.crNumber || 'Not added'],
+            ['Ministry of Labour ID', tenant.molId || 'Not added'],
+            ['People', `${tenant.employeeCount} of ${tenant.subscription?.maxEmployees || 20}`]
+          ]}
+        />
+        <Field label="Plan">
+          <select className={inputClass} value={planCode} onChange={(e) => setPlanCode(e.target.value as PlanCode)}>
+            {PLANS.map((p) => <option key={p.code} value={p.code}>{p.name} ({p.detail})</option>)}
+          </select>
+        </Field>
+        <Field label="Status">
+          <select className={inputClass} value={status} onChange={(e) => setStatus(e.target.value)}>
+            {Object.entries(STATES).map(([code, s]) => <option key={code} value={code}>{s.label} ({s.meaning})</option>)}
+          </select>
+        </Field>
+        <div className="flex flex-wrap items-end gap-2.5">
+          <Field label="Add days" className="w-32">
+            <input type="number" min={0} max={365} className={inputClass} value={extendDays} onChange={(e) => setExtendDays(parseInt(e.target.value) || 0)} />
+          </Field>
+          <Button type="button" variant="outline" onClick={() => setExtendDays(14)}>14 days</Button>
+          <Button type="button" variant="outline" onClick={() => setExtendDays(30)}>30 days</Button>
         </div>
+      </form>
+    </Dialog>
+  );
+}
 
-        {/* Platform KPI Metrics */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Total Companies</span>
-              <Building2 className="h-5 w-5 text-blue-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">
-              {metrics?.totalCompanies || 0}
-            </div>
-            <div className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-              <span className="text-emerald-400 font-semibold">{metrics?.activeSubscriptions || 0} active</span>
-              <span>•</span>
-              <span className="text-blue-400 font-semibold">{metrics?.trialingSubscriptions || 0} trialing</span>
-            </div>
-          </div>
+function Companies() {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('ALL');
+  const [selected, setSelected] = useState<Tenant | null>(null);
 
-          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Managed Workforce</span>
-              <Users className="h-5 w-5 text-emerald-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">
-              {metrics?.totalEmployees || 0}
-            </div>
-            <div className="text-xs text-slate-400 mt-1">
-              Active employees across all companies
-            </div>
-          </div>
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Monthly Revenue (MRR)</span>
-              <CreditCard className="h-5 w-5 text-indigo-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">
-              QAR {Number(metrics?.monthlyRecurringRevenue || 0).toLocaleString()}
-            </div>
-            <div className="text-xs text-slate-400 mt-1">
-              ARR: QAR {(Number(metrics?.monthlyRecurringRevenue || 0) * 12).toLocaleString()}
-            </div>
-          </div>
+  const metrics = useQuery<PlatformMetrics>({
+    queryKey: ['platform', 'metrics'],
+    refetchInterval: 15000,
+    queryFn: async () => (await api.get('/saas/admin/metrics')).data.data
+  });
+  const list = useQuery<Tenant[]>({
+    queryKey: ['platform', 'tenants', query, filter],
+    refetchInterval: 15000,
+    queryFn: async () =>
+      (await api.get('/saas/admin/tenants', { params: { search: query, status: filter !== 'ALL' ? filter : undefined } })).data.data.tenants
+  });
 
-          <div className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 backdrop-blur-md">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">14-Day Free Trials</span>
-              <Clock className="h-5 w-5 text-amber-400" />
-            </div>
-            <div className="text-3xl font-extrabold text-white">
-              {metrics?.trialingSubscriptions || 0}
-            </div>
-            <div className="text-xs text-slate-400 mt-1">
-              Evaluating companies in trial funnel
-            </div>
-          </div>
-        </div>
+  const m = metrics.data;
+  const tenants = list.data || [];
 
-        {/* Tenant Search & Filters */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <form onSubmit={handleSearch} className="flex-1 max-w-md relative">
-            <Search className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search companies by name, CR number, or MOL ID..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/30"
-            />
-          </form>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs font-medium">
-            {['ALL', 'ACTIVE', 'TRIALING', 'SUSPENDED', 'PAST_DUE', 'EXPIRED'].map((status) => (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  statusFilter === status
-                    ? status === 'SUSPENDED'
-                      ? 'bg-rose-500 text-white font-bold shadow-sm'
-                      : 'bg-primary text-primary-foreground font-bold shadow-sm'
-                    : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                {status}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Tenants Table */}
-        <div className="bg-slate-900/60 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-          <div className="overflow-x-auto scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <table className="w-full text-left text-xs text-slate-300 min-w-[850px] whitespace-nowrap">
-              <thead className="bg-slate-950/80 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                <tr>
-                  <th className="py-4 px-6">Company / Organization</th>
-                  <th className="py-4 px-6">Primary Admin</th>
-                  <th className="py-4 px-6">Plan Tier</th>
-                  <th className="py-4 px-6">Status</th>
-                  <th className="py-4 px-6">Seat Usage</th>
-                  <th className="py-4 px-6">Renewal / Period End</th>
-                  <th className="py-4 px-6 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-500">
-                      <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
-                      Loading tenant workspaces...
-                    </td>
-                  </tr>
-                ) : tenants.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-500">
-                      No companies match your search criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  tenants.map((t) => {
-                    const sub = t.subscription;
-                    const isTrial = sub?.status === 'TRIALING';
-                    const isPastDue = sub?.status === 'PAST_DUE';
-                    const isActive = sub?.status === 'ACTIVE';
-                    const isSuspended = sub?.status === 'SUSPENDED';
-                    const isExpired = sub?.status === 'EXPIRED';
-
-                    return (
-                      <tr key={t.id} className="hover:bg-slate-850/50 transition-colors">
-                        <td className="py-4 px-6">
-                          <div className="font-bold text-white text-sm">
-                            {t.nameEn}
-                          </div>
-                          {t.nameAr && <div className="text-[11px] text-slate-400 font-arabic">{t.nameAr}</div>}
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            CR: {t.crNumber || 'N/A'} {t.molId && `• Mol: ${t.molId}`}
-                          </div>
-                        </td>
-
-                        <td className="py-4 px-6">
-                          <div className="text-slate-300 font-medium">{t.primaryAdminEmail}</div>
-                          <div className="text-[10px] text-slate-500">
-                            Created: {new Date(t.createdAt).toLocaleDateString()}
-                          </div>
-                        </td>
-
-                        <td className="py-4 px-6">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
-                            sub?.planCode === 'ENTERPRISE'
-                              ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-                              : sub?.planCode === 'GROWTH'
-                              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                              : 'bg-slate-500/10 text-slate-400 border-slate-500/20'
-                          }`}>
-                            {sub?.planCode || 'GROWTH'}
-                          </span>
-                        </td>
-
-                        <td className="py-4 px-6">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border ${
-                            isSuspended
-                              ? 'bg-rose-500/20 text-rose-300 border-rose-500/40 ring-1 ring-rose-500/30'
-                              : isActive
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                              : isTrial
-                              ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                              : isPastDue
-                              ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                              : 'bg-slate-500/10 text-slate-400 border-slate-500/20'
-                          }`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${
-                              isSuspended ? 'bg-rose-500 animate-pulse' : isActive ? 'bg-emerald-400' : isTrial ? 'bg-blue-400' : 'bg-rose-400'
-                            }`}></span>
-                            {sub?.status || 'TRIALING'}
-                            {isTrial && sub && ` (${sub.daysRemaining}d left)`}
-                          </span>
-                        </td>
-
-                        <td className="py-4 px-6">
-                          <div className="font-semibold text-white">
-                            {t.employeeCount} <span className="text-slate-500 font-normal">/ {sub?.maxEmployees || 20}</span>
-                          </div>
-                          <div className="w-24 h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
-                            <div
-                              className="h-full bg-primary rounded-full transition-all"
-                              style={{
-                                width: `${Math.min(100, (t.employeeCount / (sub?.maxEmployees || 20)) * 100)}%`
-                              }}
-                            ></div>
-                          </div>
-                        </td>
-
-                        <td className="py-4 px-6 text-slate-400">
-                          {sub?.currentPeriodEnd ? (
-                            <div>
-                              <div>{new Date(sub.currentPeriodEnd).toLocaleDateString()}</div>
-                              <div className="text-[10px] text-slate-500 capitalize">{sub.cycle.toLowerCase()} cycle</div>
-                            </div>
-                          ) : (
-                            'N/A'
-                          )}
-                        </td>
-
-                        <td className="py-4 px-6 text-right">
-                          <button
-                            onClick={() => openEditModal(t)}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs flex items-center gap-1.5 ml-auto transition-colors border border-slate-700/60"
-                          >
-                            <Sliders className="h-3.5 w-3.5 text-primary" />
-                            <span>Manage</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Manage Subscription Modal */}
-        {selectedTenant && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl relative">
-              <button
-                onClick={() => setSelectedTenant(null)}
-                className="absolute top-5 right-5 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              >
-                <X className="h-5 w-5" />
-              </button>
-
-              <div className="mb-6">
-                <div className="flex items-center gap-2 mb-1">
-                  <Building2 className="h-5 w-5 text-primary" />
-                  <h3 className="text-lg font-bold text-white">
-                    {selectedTenant.nameEn}
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-400">
-                  Update subscription plan tier, status, or grant free trial extension
-                </p>
-              </div>
-
-              {updateMessage && (
-                <div className="mb-4 p-3 rounded-xl bg-primary/10 border border-primary/20 text-primary text-xs font-semibold">
-                  {updateMessage}
-                </div>
-              )}
-
-              <form onSubmit={handleSaveSubscription} className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1.5">
-                    Plan Tier
-                  </label>
-                  <select
-                    value={editPlanCode}
-                    onChange={(e) => setEditPlanCode(e.target.value as any)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  >
-                    <option value="STARTER">Starter Tier (QAR 199/mo • 20 Seats)</option>
-                    <option value="GROWTH">Growth WPS & Payroll (QAR 499/mo • 100 Seats)</option>
-                    <option value="ENTERPRISE">Enterprise Suite (QAR 999/mo • 5,000 Seats)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1.5">
-                    Subscription Status
-                  </label>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  >
-                    <option value="ACTIVE">ACTIVE (Full access)</option>
-                    <option value="TRIALING">TRIALING (14-day free trial)</option>
-                    <option value="SUSPENDED">SUSPENDED (Lock Workspace & Block Login)</option>
-                    <option value="PAST_DUE">PAST_DUE (Payment failed / grace period)</option>
-                    <option value="EXPIRED">EXPIRED (License finished)</option>
-                    <option value="CANCELED">CANCELED (Terminated)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1.5">
-                    Extend Period / Trial Days
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      value={extendDays}
-                      onChange={(e) => setExtendDays(parseInt(e.target.value) || 0)}
-                      className="w-24 py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-center focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    />
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setExtendDays(14)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium"
-                      >
-                        +14 Days
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setExtendDays(30)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium"
-                      >
-                        +30 Days
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTenant(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isUpdating}
-                    className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold flex items-center gap-1.5 disabled:opacity-50 shadow-md shadow-primary/20"
-                  >
-                    {isUpdating ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save Changes'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={m ? `${m.totalCompanies} ${m.totalCompanies === 1 ? 'company' : 'companies'}` : 'Companies'}
+        description="Change a plan, give more days or pause a company."
+        actions={
+          <Button variant="outline" onClick={() => { metrics.refetch(); list.refetch(); }}>
+            <RefreshCw className={cn('h-4 w-4', list.isFetching && 'animate-spin')} />Refresh
+          </Button>
+        }
+      />
+      <Figures
+        items={[
+          { value: m?.activeSubscriptions ?? '–', label: 'Paying companies' },
+          { value: m?.trialingSubscriptions ?? '–', label: 'On free trial' },
+          { value: m?.totalEmployees ?? '–', label: 'People managed' },
+          { value: m ? money(m.monthlyRecurringRevenue) : '–', label: `QAR each month${m ? `, ${money(Number(m.monthlyRecurringRevenue) * 12)} a year` : ''}` }
+        ]}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox className="min-w-[260px] flex-1" value={search} onChange={setSearch} placeholder="Company, CR number or Ministry of Labour ID" />
+        <Choices label="Status" value={filter} onChange={setFilter} options={FILTERS.map((f) => ({ value: f, label: f === 'ALL' ? 'All' : STATES[f].label }))} />
       </div>
+      <Panel flush>
+        {list.isLoading ? (
+          <LoadingState />
+        ) : list.isError ? (
+          <EmptyState title="The companies did not load" action={<Button onClick={() => list.refetch()}>Try again</Button>} />
+        ) : (
+          <Table
+            minWidth={820}
+            head={['Company', 'Plan', 'Status', 'People', 'Renews', <span key="m" className="sr-only">Manage</span>]}
+            empty={<EmptyState title="No company matches" />}
+          >
+            {tenants.map((t) => {
+              const max = t.subscription?.maxEmployees || 20;
+              return (
+                <tr key={t.id}>
+                  <td>
+                    <span className="block font-medium">{t.nameEn}</span>
+                    <span className="block text-muted-foreground">CR {t.crNumber || 'not added'}, {t.primaryAdminEmail}</span>
+                  </td>
+                  <td>{planName(t.subscription?.planCode)}</td>
+                  <td><StateChip tenant={t} /></td>
+                  <td className="w-36">
+                    <span className="mb-1.5 block tabular-nums">{t.employeeCount} of {max.toLocaleString()}</span>
+                    <Progress value={Math.min(100, (t.employeeCount / max) * 100)} label={`People in ${t.nameEn}`} />
+                  </td>
+                  <td>
+                    {t.subscription?.currentPeriodEnd ? (
+                      <>
+                        <span className="block">{shortDate(t.subscription.currentPeriodEnd)}</span>
+                        <span className="block text-muted-foreground">{t.subscription.cycle === 'ANNUAL' ? 'Yearly' : 'Monthly'}</span>
+                      </>
+                    ) : 'Not set'}
+                  </td>
+                  <td className="text-right"><Button variant="outline" onClick={() => setSelected(t)}>Manage</Button></td>
+                </tr>
+              );
+            })}
+          </Table>
+        )}
+      </Panel>
+      {selected && <ManageCompany key={selected.id} tenant={selected} onClose={() => setSelected(null)} />}
+    </div>
+  );
+}
+
+export default function SuperAdminDashboard() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [view, setView] = useState<'companies' | 'health'>('companies');
+
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN' || (user as any)?.isSuperAdmin || user?.companyId === 'PLATFORM_SUPER_ADMIN';
+  if (!isSuperAdmin) return <PlatformLogin />;
+
+  const item = 'flex min-h-[44px] shrink-0 items-center gap-3 rounded-lg px-3 text-left text-sm font-medium';
+  const nav = [
+    { id: 'companies' as const, name: 'Companies', icon: Building2 },
+    { id: 'health' as const, name: 'System health', icon: Activity }
+  ];
+
+  return (
+    <div className="flex min-h-screen flex-col bg-background text-foreground md:flex-row">
+      <aside className="flex shrink-0 flex-col bg-sidebar text-white md:sticky md:top-0 md:h-screen md:w-[264px]">
+        <div className="px-5 py-4"><Logo /></div>
+        <Sadu height={8} />
+        <nav aria-label="Platform" className="scrollbar-none flex gap-1 overflow-x-auto p-3 md:flex-1 md:flex-col">
+          {nav.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              aria-current={view === n.id ? 'page' : undefined}
+              onClick={() => setView(n.id)}
+              className={cn(item, view === n.id ? 'bg-white text-[#0B3B3F]' : 'text-sidebar-text hover:bg-sidebar-tile')}
+            >
+              <n.icon className="h-5 w-5" />{n.name}
+            </button>
+          ))}
+          <button type="button" onClick={() => navigate('/')} className={cn(item, 'text-sidebar-text hover:bg-sidebar-tile')}><Home className="h-5 w-5" />Company view</button>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+            className={cn(item, 'text-sidebar-text hover:bg-sidebar-tile md:mt-auto')}
+          >
+            <LogOut className="h-5 w-5" />Sign out
+          </button>
+        </nav>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 md:py-8 lg:px-10">
+        <div className="mx-auto max-w-[1360px]">
+          {view === 'companies' ? (
+            <Companies />
+          ) : (
+            <div className="space-y-6">
+              <PageHeader title="System health" description="The server, the database and the latest logs." />
+              <SystemHealth />
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

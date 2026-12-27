@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Users, Plus, Edit2, KeyRound, Save, X, UserX, UserCheck, Trash2 } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import api from '@/lib/api';
 import { useToast } from '@/hooks/useToast';
+import { Button, CheckRow, Chip, Choices, Dialog, EmptyState, Field, IconAction, LoadingState, PageHeader, Panel, Person, SearchBox, Table, inputClass } from '@/components/ui';
 
 interface Role {
   id: string;
@@ -24,6 +25,9 @@ export default function UsersSettings() {
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<'ALL' | 'ON' | 'OFF'>('ALL');
+
   // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +41,7 @@ export default function UsersSettings() {
       setUsers(data);
     } catch (error) {
       console.error('Failed to fetch users:', error);
-      toast({ title: 'Error', description: 'Failed to fetch users', type: 'error' });
+      toast({ title: 'The users did not load', type: 'error' });
     } finally {
       setIsLoading(false);
     }
@@ -80,330 +84,98 @@ export default function UsersSettings() {
   };
 
   const handleDeleteUser = async (user: User) => {
-    if (!window.confirm(`Delete user ${user.email}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete the login of ${user.email}? This cannot be undone.`)) return;
     try {
       await api.delete(`/users/${user.id}`);
-      toast({ title: 'Success', description: 'User deleted successfully', type: 'success' });
+      toast({ title: 'User deleted', type: 'success' });
       await fetchUsers();
     } catch (error: any) {
-      toast({ title: 'Error', description: error.response?.data?.error || 'Failed to delete user', type: 'error' });
+      toast({ title: 'The user was not deleted', description: error.response?.data?.error, type: 'error' });
     }
   };
 
   const saveUser = async () => {
     try {
       if (view === 'create') {
-        if (!email || !password) return toast({ title: 'Validation Error', description: 'Email and password are required', type: 'error' });
+        if (!email || !password) return toast({ title: 'Write an email and a password', type: 'error' });
         await api.post('/users', { email, password, roleId: roleId || null, isActive });
-        toast({ title: 'Success', description: 'User created successfully', type: 'success' });
+        toast({ title: 'User added', type: 'success' });
       } else if (view === 'edit' && selectedUser) {
         await api.put(`/users/${selectedUser.id}`, { roleId: roleId || null, isActive });
-        toast({ title: 'Success', description: 'User updated successfully', type: 'success' });
+        toast({ title: 'User saved', type: 'success' });
       } else if (view === 'reset-password' && selectedUser) {
-        if (!password) return toast({ title: 'Validation Error', description: 'New password is required', type: 'error' });
+        if (!password) return toast({ title: 'Write the new password', type: 'error' });
         await api.put(`/users/${selectedUser.id}/reset-password`, { password });
-        toast({ title: 'Success', description: 'Password reset successfully', type: 'success' });
+        toast({ title: 'Password changed', type: 'success' });
       }
 
       await fetchUsers();
       setView('list');
     } catch (error: any) {
       console.error('Failed to save user:', error);
-      toast({ title: 'Error', description: error.response?.data?.error || 'Failed to save user', type: 'error' });
+      toast({ title: 'Not saved', description: error.response?.data?.error, type: 'error' });
     }
   };
 
-  if (isLoading) {
-    return <div className="p-8 flex justify-center">Loading Users...</div>;
-  }
+  const nameOf = (user: User) => (user.employee ? `${user.employee.firstName} ${user.employee.lastName}` : user.email);
+  const shown = users.filter((u) => (filter === 'ALL' || u.isActive === (filter === 'ON')) && `${nameOf(u)} ${u.email}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const on = users.filter((u) => u.isActive).length;
 
   return (
-    <div className="space-y-6 max-w-5xl p-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <Users className="h-6 w-6 mr-2 text-primary" />
-            Users
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage system users, login access, and user roles.
-          </p>
-        </div>
-        {view === 'list' && (
-          <button 
-            onClick={handleCreateClick}
-            className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Create User
-          </button>
-        )}
+    <div className="space-y-6">
+      <PageHeader
+        title={isLoading ? 'Users' : `${on} ${on === 1 ? 'person' : 'people'} can sign in`}
+        description="Users are people with a login. Turn one off and that person cannot sign in."
+        actions={<Button onClick={handleCreateClick}><Plus className="mr-2 h-4 w-4" />Add a user</Button>}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SearchBox value={search} onChange={setSearch} placeholder="Name or email" className="w-full sm:w-80" />
+        <Choices label="Show" value={filter} onChange={setFilter} options={[{ value: 'ALL', label: `All ${users.length}` }, { value: 'ON', label: `On ${on}` }, { value: 'OFF', label: `Off ${users.length - on}` }]} />
       </div>
-
-      {view === 'list' && (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          {/* Mobile User Card View */}
-          <div className="sm:hidden divide-y divide-border">
-            {users.map((user) => (
-              <div key={user.id} className="p-3.5 space-y-2 bg-card">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-bold text-foreground text-xs truncate">
-                      {user.employee ? `${user.employee.firstName} ${user.employee.lastName}` : user.email}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground truncate">{user.email}</span>
-                  </div>
-                  {user.isActive ? (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 shrink-0">
-                      Active
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20 shrink-0">
-                      Inactive
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] text-muted-foreground uppercase font-medium">Role:</span>
-                    {user.role ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-secondary text-secondary-foreground">
-                        {user.role.name}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-[11px] italic">No Role</span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center space-x-1">
-                    <button 
-                      onClick={() => handleResetPasswordClick(user)}
-                      className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
-                      title="Reset Password"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                    </button>
-                    <button 
-                      onClick={() => handleEditClick(user)}
-                      className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
-                      title="Edit User"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button 
-                      onClick={() => handleDeleteUser(user)}
-                      className="p-1.5 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors border border-border"
-                      title="Delete User"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
+      {isLoading ? <LoadingState /> : (
+        <Panel>
+          <Table head={['Person', 'Role', 'Can sign in', '']} minWidth={700} empty={<EmptyState title="No users here" />}>
+            {shown.map((user) => (
+              <tr key={user.id}>
+                <td><Person name={nameOf(user)} detail={user.employee ? user.email : undefined} size={36} /></td>
+                <td>{user.role?.name || <span className="text-muted-foreground">No role</span>}</td>
+                <td><Chip tone={user.isActive ? 'ok' : 'bad'}>{user.isActive ? 'Yes' : 'Turned off'}</Chip></td>
+                <td>
+                  <span className="flex justify-end gap-1">
+                    <Button size="sm" variant="outline" onClick={() => handleResetPasswordClick(user)}><KeyRound className="mr-1.5 h-4 w-4" />New password</Button>
+                    <IconAction label="Change role" onClick={() => handleEditClick(user)}><Pencil /></IconAction>
+                    <IconAction danger label="Delete user" onClick={() => handleDeleteUser(user)}><Trash2 /></IconAction>
+                  </span>
+                </td>
+              </tr>
             ))}
-            {users.length === 0 && (
-              <div className="p-8 text-center text-muted-foreground text-xs">
-                No users found.
-              </div>
-            )}
-          </div>
-
-          {/* Desktop Table View */}
-          <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <table className="w-full text-sm text-left min-w-[550px]">
-              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">User</th>
-                  <th className="px-6 py-4 font-semibold">Role</th>
-                  <th className="px-6 py-4 font-semibold text-center">Status</th>
-                  <th className="px-6 py-4 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
-                        <span className="font-semibold text-foreground">
-                          {user.employee ? `${user.employee.firstName} ${user.employee.lastName}` : user.email}
-                        </span>
-                        {user.employee && <span className="text-xs text-muted-foreground">{user.email}</span>}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-muted-foreground">
-                      {user.role ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-secondary text-secondary-foreground">
-                          {user.role.name}
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs italic">No Role</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      {user.isActive ? (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                          <UserCheck className="h-3 w-3 mr-1" /> Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
-                          <UserX className="h-3 w-3 mr-1" /> Inactive
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end space-x-2">
-                        <button 
-                          onClick={() => handleResetPasswordClick(user)}
-                          className="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
-                          title="Reset Password"
-                        >
-                          <KeyRound className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => handleEditClick(user)}
-                          className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
-                          title="Edit User"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteUser(user)}
-                          className="p-2 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors border border-border"
-                          title="Delete User"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {users.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-muted-foreground">
-                      No users found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          </Table>
+        </Panel>
       )}
 
-      {view !== 'list' && (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-muted/30 px-6 py-4 border-b border-border flex items-center justify-between">
-            <h2 className="font-semibold text-lg flex items-center">
-              {view === 'create' && <><Plus className="h-5 w-5 mr-2 text-primary" /> Create User</>}
-              {view === 'edit' && <><Edit2 className="h-5 w-5 mr-2 text-primary" /> Edit User Access</>}
-              {view === 'reset-password' && <><KeyRound className="h-5 w-5 mr-2 text-primary" /> Reset Password</>}
-            </h2>
-            <button onClick={() => setView('list')} className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-          <div className="p-6 space-y-6">
-            
-            {view === 'create' && (
-              <div className="space-y-4 max-w-md">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Email Address</label>
-                  <input 
-                    type="email" 
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md bg-background text-foreground" 
-                    placeholder="user@example.com"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Password</label>
-                  <input 
-                    type="password" 
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md bg-background text-foreground" 
-                    placeholder="Enter strong password"
-                  />
-                </div>
-              </div>
-            )}
-
-            {view === 'reset-password' && (
-              <div className="space-y-4 max-w-md">
-                <p className="text-sm text-muted-foreground">
-                  Resetting password for: <span className="font-medium text-foreground">{selectedUser?.email}</span>
-                </p>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">New Password</label>
-                  <input 
-                    type="password" 
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md bg-background text-foreground" 
-                    placeholder="Enter new strong password"
-                  />
-                </div>
-              </div>
-            )}
-
-            {(view === 'create' || view === 'edit') && (
-              <div className="space-y-4 max-w-md border-t border-border pt-4 mt-4">
-                <h3 className="text-sm font-semibold">Permissions & Access</h3>
-                
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Assign Role</label>
-                  <select 
-                    className="w-full px-3 py-2 border rounded-md bg-background text-foreground"
-                    value={roleId}
-                    onChange={e => setRoleId(e.target.value)}
-                  >
-                    <option value="">-- No Role (Limited Access) --</option>
-                    {roles.map(role => (
-                      <option key={role.id} value={role.id}>
-                        {role.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex items-center pt-2">
-                  <input 
-                    type="checkbox" 
-                    id="isActive"
-                    checked={isActive}
-                    onChange={e => setIsActive(e.target.checked)}
-                    className="h-4 w-4 rounded text-primary focus:ring-primary cursor-pointer"
-                  />
-                  <label htmlFor="isActive" className="ml-2 text-sm font-medium cursor-pointer">
-                    Account is Active
-                  </label>
-                </div>
-                <p className="text-xs text-muted-foreground pl-6">
-                  Inactive users will not be able to log into the system.
-                </p>
-              </div>
-            )}
-
-          </div>
-          <div className="bg-muted/30 px-6 py-4 border-t border-border flex justify-end space-x-3">
-            <button 
-              onClick={() => setView('list')}
-              className="px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted transition-colors font-medium"
-            >
-              Cancel
-            </button>
-            <button 
-              onClick={saveUser}
-              className="flex items-center px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
-            >
-              <Save className="h-4 w-4 mr-2" />
-              Save Settings
-            </button>
-          </div>
+      <Dialog
+        open={view !== 'list'}
+        onClose={() => setView('list')}
+        title={view === 'create' ? 'Add a user' : view === 'edit' ? 'Change what they can do' : 'Set a new password'}
+        description={view === 'create' ? undefined : selectedUser?.email}
+        footer={<><Button variant="outline" onClick={() => setView('list')}>Cancel</Button><Button onClick={saveUser}>{view === 'create' ? 'Add user' : 'Save'}</Button></>}
+      >
+        <div className="space-y-5">
+          {view === 'create' && <Field label="Email"><input type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" /></Field>}
+          {view !== 'edit' && <Field label={view === 'create' ? 'Password' : 'New password'} hint="Tell it to the person yourself. It is not sent by email."><input type="password" autoComplete="new-password" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>}
+          {view !== 'reset-password' && (
+            <>
+              <Field label="Role">
+                <select className={inputClass} value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+                  <option value="">No role, own details only</option>
+                  {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
+                </select>
+              </Field>
+              <CheckRow label="Can sign in" hint="Turn this off to lock the person out without deleting anything." checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            </>
+          )}
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

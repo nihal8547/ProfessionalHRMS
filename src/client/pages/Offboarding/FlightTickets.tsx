@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { Plane, Plus, Download, Edit2, Trash2 } from 'lucide-react';
+import { Download, Edit2, Plane, Plus, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { Button, Choices, Dialog, EmptyState, Field, IconAction, LoadingState, PageHeader, Person, Status, inputClass } from '@/components/ui';
+
+const TRIP: Record<string, string> = { ANNUAL_LEAVE: 'Annual leave', FINAL_EXIT: 'Final exit', BUSINESS_TRIP: 'Business trip' };
 
 export default function FlightTickets() {
   const queryClient = useQueryClient();
   const [isAdding, setIsAdding] = useState(false);
+  const [show, setShow] = useState<'ALL' | 'PENDING' | 'BOOKED'>('ALL');
+  const [booking, setBooking] = useState<any>(null);
+  const [bookingForm, setBookingForm] = useState({ cost: '', ticketUrl: '' });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState({ 
     employeeId: '', requestType: 'ANNUAL_LEAVE', destination: '', preferredDate: '' 
@@ -45,7 +51,7 @@ export default function FlightTickets() {
       setFormData({ employeeId: '', requestType: 'ANNUAL_LEAVE', destination: '', preferredDate: '' });
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors.map((e: any) => e.message).join(', ')) || 'Failed to submit flight ticket';
+      const msg = error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors.map((e: any) => e.message).join(', ')) || 'Not saved. Please try again.';
       alert(msg);
     }
   });
@@ -98,252 +104,120 @@ export default function FlightTickets() {
   };
 
   const handleDelete = (id: string) => {
-    if (window.confirm('Are you sure you want to delete this flight ticket?')) {
+    if (window.confirm('Delete this ticket request?')) {
       deleteMutation.mutate(id);
     }
   };
 
-  const handleBookTicket = (ticketId: string) => {
-    const cost = prompt("Enter the ticket cost (QAR):");
-    if (cost && !isNaN(Number(cost))) {
-      updateStatusMutation.mutate({ 
-        id: ticketId, 
-        updates: { status: 'BOOKED', cost: Number(cost), ticketUrl: 'https://example.com/dummy-ticket.pdf' } 
-      });
-    }
+
+  const handleBookTicket = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateStatusMutation.mutate(
+      {
+        id: booking.id,
+        updates: { status: 'BOOKED', cost: Number(bookingForm.cost), ...(bookingForm.ticketUrl && { ticketUrl: bookingForm.ticketUrl }) },
+      },
+      { onSuccess: () => setBooking(null) }
+    );
   };
 
-  if (isLoading) return <div className="p-8 text-center">Loading flight tickets...</div>;
+  if (isLoading) return <LoadingState />;
+
+  const toBook = tickets.filter((t: any) => t.status === 'PENDING').length;
+  const shown = tickets.filter((t: any) => show === 'ALL' || t.status === show);
+  const closeForm = () => {
+    setIsAdding(false);
+    setEditingId(null);
+    setFormData({ employeeId: '', requestType: 'ANNUAL_LEAVE', destination: '', preferredDate: '' });
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <Plane className="mr-2 h-6 w-6 text-primary" />
-            Flight Tickets
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage employee travel requests for annual leave, business trips, or final exit.
-          </p>
-        </div>
-        <button
-          onClick={() => {
-            setIsAdding(!isAdding);
-            if (isAdding) {
-              setEditingId(null);
-              setFormData({ employeeId: '', requestType: 'ANNUAL_LEAVE', destination: '', preferredDate: '' });
-            }
-          }}
-          className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
-        >
-          {isAdding ? 'Cancel' : <><Plus className="w-5 h-5 mr-2" /> Request Ticket</>}
-        </button>
+      <PageHeader
+        title="Flight tickets"
+        description={toBook === 0 ? 'Every ticket is booked.' : toBook === 1 ? '1 ticket still needs booking.' : `${toBook} tickets still need booking.`}
+        actions={<Button onClick={() => setIsAdding(true)}><Plus className="h-[18px] w-[18px]" />Request a ticket</Button>}
+      />
+      <Choices
+        label="Show"
+        value={show}
+        onChange={setShow}
+        options={[
+          { value: 'ALL', label: `All ${tickets.length}` },
+          { value: 'PENDING', label: `To book ${toBook}` },
+          { value: 'BOOKED', label: `Booked ${tickets.filter((t: any) => t.status === 'BOOKED').length}` },
+        ]}
+      />
+      <div className="space-y-2.5">
+        {shown.length === 0 && <div className="rounded-2xl bg-card"><EmptyState title="No tickets here" /></div>}
+        {shown.map((ticket: any) => (
+          <article key={ticket.id} className="grid grid-cols-1 items-center gap-x-6 gap-y-3 rounded-2xl bg-card px-5 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,1fr)_340px]">
+            <Person name={`${ticket.employee?.firstName} ${ticket.employee?.lastName}`} detail={TRIP[ticket.requestType] || ticket.requestType} />
+            <div className="flex items-center gap-3 text-lg font-medium">Doha <Plane className="h-5 w-5 shrink-0 text-primary" aria-label="to" /> {ticket.destination}</div>
+            <div>
+              <div className="font-medium">{format(new Date(ticket.preferredDate), 'd MMMM yyyy')}</div>
+              <div className="text-sm text-muted-foreground">{ticket.cost ? `${Number(ticket.cost).toLocaleString()} QAR` : 'Cost not set'}</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+              <Status value={ticket.status} label={ticket.status === 'PENDING' ? 'To book' : undefined} />
+              {ticket.status === 'PENDING' && <Button onClick={() => { setBooking(ticket); setBookingForm({ cost: '', ticketUrl: '' }); }}>Mark as booked</Button>}
+              {ticket.ticketUrl && (
+                <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer"><Button variant="outline"><Download className="h-[18px] w-[18px]" />Ticket</Button></a>
+              )}
+              <span className="flex">
+                <IconAction label="Edit" onClick={() => handleEdit(ticket)}><Edit2 /></IconAction>
+                <IconAction label="Delete" danger onClick={() => handleDelete(ticket.id)}><Trash2 /></IconAction>
+              </span>
+            </div>
+          </article>
+        ))}
       </div>
 
-      {isAdding && (
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-          <h2 className="text-lg font-semibold mb-4">{editingId ? 'Edit Flight Request' : 'New Flight Request'}</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Employee</label>
-                <select 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.employeeId}
-                  onChange={(e) => setFormData({...formData, employeeId: e.target.value})}
-                  required
-                >
-                  <option value="">Select Employee...</option>
-                  {employees.map((emp: any) => (
-                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Request Type</label>
-                <select 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.requestType}
-                  onChange={(e) => setFormData({...formData, requestType: e.target.value})}
-                  required
-                >
-                  <option value="ANNUAL_LEAVE">Annual Leave</option>
-                  <option value="FINAL_EXIT">Final Exit (Repatriation)</option>
-                  <option value="BUSINESS_TRIP">Business Trip</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Destination (Airport Code/City)</label>
-                <input 
-                  type="text" 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.destination}
-                  onChange={(e) => setFormData({...formData, destination: e.target.value})}
-                  required
-                  placeholder="e.g., DXB, Mumbai, LHR"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Preferred Travel Date</label>
-                <input 
-                  type="date" 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.preferredDate}
-                  onChange={(e) => setFormData({...formData, preferredDate: e.target.value})}
-                  required
-                />
-              </div>
-            </div>
-            <button 
-              type="submit" 
-              disabled={submitMutation.isPending}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
-            >
-              {submitMutation.isPending ? 'Submitting...' : 'Submit Request'}
-            </button>
+      {booking && (
+        <Dialog
+          onClose={() => setBooking(null)}
+          title="Mark as booked"
+          description={`${booking.employee?.firstName} ${booking.employee?.lastName}, Doha to ${booking.destination}`}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setBooking(null)}>Cancel</Button>
+              <Button type="submit" form="booking-form" isLoading={updateStatusMutation.isPending}>Mark as booked</Button>
+            </>
+          }
+        >
+          <form id="booking-form" onSubmit={handleBookTicket} className="grid gap-5">
+            <Field label="Ticket cost in QAR"><input type="number" min="0" step="0.01" required autoFocus className={inputClass} value={bookingForm.cost} onChange={(e) => setBookingForm({ ...bookingForm, cost: e.target.value })} /></Field>
+            <Field label="Link to the ticket (optional)" hint="If the airline or agent sent a link, paste it here."><input type="url" className={inputClass} placeholder="https://" value={bookingForm.ticketUrl} onChange={(e) => setBookingForm({ ...bookingForm, ticketUrl: e.target.value })} /></Field>
           </form>
-        </div>
+        </Dialog>
       )}
 
-      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-        {/* Mobile Cards View */}
-        <div className="sm:hidden divide-y divide-border">
-          {tickets.map((ticket: any) => (
-            <div key={ticket.id} className="p-3.5 space-y-2 bg-card">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-bold text-foreground text-xs">
-                    {ticket.employee?.firstName} {ticket.employee?.lastName}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {ticket.employee?.empCode} • {ticket.destination}
-                  </div>
-                </div>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                  ticket.status === 'PENDING' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' :
-                  ticket.status === 'BOOKED' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' :
-                  'bg-rose-500/10 text-rose-600 border border-rose-500/20'
-                }`}>
-                  {ticket.status}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-[11px] p-2 rounded-lg bg-muted/40">
-                <div>
-                  <span className="text-muted-foreground uppercase text-[9px] font-semibold">Travel Date:</span>
-                  <p className="font-medium text-foreground">{format(new Date(ticket.preferredDate), 'MMM d, yyyy')}</p>
-                </div>
-                <div>
-                  <span className="text-muted-foreground uppercase text-[9px] font-semibold">Cost:</span>
-                  <p className="font-bold text-foreground">{ticket.cost ? `QAR ${ticket.cost}` : '-'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1 text-[11px]">
-                <span className="text-muted-foreground capitalize">{ticket.requestType.replace('_', ' ')}</span>
-                <div className="flex items-center gap-2">
-                  {ticket.status === 'PENDING' && (
-                    <button 
-                      onClick={() => handleBookTicket(ticket.id)}
-                      className="text-primary font-semibold text-xs border border-primary/20 bg-primary/5 px-2.5 py-1 rounded-lg"
-                    >
-                      Mark Booked
-                    </button>
-                  )}
-                  {ticket.ticketUrl && (
-                    <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 border border-border px-2 py-1 rounded-lg">
-                      <Download className="w-3.5 h-3.5" /> PDF
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
-          {tickets.length === 0 && (
-            <div className="p-8 text-center text-muted-foreground text-xs">
-              No flight requests found.
-            </div>
-          )}
-        </div>
-
-        {/* Desktop Table View */}
-        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <table className="min-w-full divide-y divide-border min-w-[650px]">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Employee</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Type & Destination</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Travel Date</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Status</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">Cost</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">Action</th>
-            </tr>
-          </thead>
-          <tbody className="bg-card divide-y divide-border">
-            {tickets.length === 0 ? (
-              <tr><td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">No flight requests found.</td></tr>
-            ) : (
-              tickets.map((ticket: any) => (
-                <tr key={ticket.id} className="hover:bg-muted/30">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    {ticket.employee.firstName} {ticket.employee.lastName}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className="font-semibold block">{ticket.destination}</span>
-                    <span className="text-xs text-muted-foreground">{ticket.requestType.replace('_', ' ')}</span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
-                    {format(new Date(ticket.preferredDate), 'MMM d, yyyy')}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      ticket.status === 'PENDING' ? 'bg-orange-100 text-orange-700' :
-                      ticket.status === 'BOOKED' ? 'bg-green-100 text-green-700' :
-                      'bg-red-100 text-red-700'
-                    }`}>
-                      {ticket.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-foreground">
-                    {ticket.cost ? `QAR ${ticket.cost}` : '-'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-right space-x-3">
-                    {ticket.status === 'PENDING' && (
-                      <button 
-                        onClick={() => handleBookTicket(ticket.id)}
-                        className="text-primary hover:underline"
-                      >
-                        Mark Booked
-                      </button>
-                    )}
-                    {ticket.ticketUrl && (
-                      <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground inline-flex items-center">
-                        <Download className="w-4 h-4 mr-1" /> PDF
-                      </a>
-                    )}
-                    <button 
-                      onClick={() => handleEdit(ticket)}
-                      className="text-muted-foreground hover:text-primary transition-colors"
-                      title="Edit"
-                    >
-                      <Edit2 className="w-4 h-4 inline-block" />
-                    </button>
-                    <button 
-                      onClick={() => handleDelete(ticket.id)}
-                      className="text-muted-foreground hover:text-destructive transition-colors"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-4 h-4 inline-block" />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-        </div>
-      </div>
+      {isAdding && (
+        <Dialog
+          onClose={closeForm}
+          title={editingId ? 'Edit ticket' : 'Request a ticket'}
+          footer={
+            <>
+              <Button variant="outline" onClick={closeForm}>Cancel</Button>
+              <Button type="submit" form="ticket-form" isLoading={submitMutation.isPending}>{editingId ? 'Save changes' : 'Request ticket'}</Button>
+            </>
+          }
+        >
+          <form id="ticket-form" onSubmit={handleSubmit} className="grid gap-5">
+            <Field label="Who?"><select className={inputClass} value={formData.employeeId} onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })} required>
+              <option value="">Choose a person</option>
+              {employees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName} ({emp.empCode})</option>)}
+            </select></Field>
+            <Field label="What for?">
+              <select className={inputClass} value={formData.requestType} onChange={(e) => setFormData({ ...formData, requestType: e.target.value })} required>
+                {Object.entries(TRIP).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </Field>
+            <Field label="Flying to"><input type="text" className={inputClass} placeholder="Kochi" value={formData.destination} onChange={(e) => setFormData({ ...formData, destination: e.target.value })} required /></Field>
+            <Field label="Travel date"><input type="date" className={inputClass} value={formData.preferredDate} onChange={(e) => setFormData({ ...formData, preferredDate: e.target.value })} required /></Field>
+          </form>
+        </Dialog>
+      )}
     </div>
   );
 }

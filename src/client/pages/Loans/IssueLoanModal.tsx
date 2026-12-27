@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, Send, Banknote } from 'lucide-react';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
+import { Button, Dialog, Field, Note, inputClass } from '@/components/ui';
 
 const loanSchema = z.object({
   employeeId: z.string().min(1, 'Employee is required'),
@@ -68,17 +68,17 @@ export default function IssueLoanModal({ isOpen, onClose, onSuccess, initialData
     try {
       if (initialData?.id) {
         await api.put(`/loans/${initialData.id}`, data);
-        toast({ title: 'Success', description: 'Loan details updated successfully', type: 'success' });
+        toast({ title: 'Loan saved', type: 'success' });
       } else {
         await api.post('/loans/issue', data);
-        toast({ title: 'Success', description: 'Loan issued successfully', type: 'success' });
+        toast({ title: 'Loan sent for approval', type: 'success' });
       }
       onSuccess();
       onClose();
     } catch (error: any) {
       console.error('Failed to save loan', error);
       toast({
-        title: 'Error',
+        title: 'That did not work',
         description: error.response?.data?.message || 'Failed to save loan request.',
         type: 'error'
       });
@@ -90,22 +90,20 @@ export default function IssueLoanModal({ isOpen, onClose, onSuccess, initialData
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center">
-            <Banknote className="h-5 w-5 mr-2 text-primary" />
-            {initialData ? 'Edit Loan' : 'Issue New Loan'}
-          </h2>
-          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog
+      onClose={onClose}
+      title={initialData ? 'Change the loan' : 'Give a loan'}
+      footer={
+            <>
+              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="submit" form="loan-form" isLoading={isSubmitting}>{initialData ? 'Save changes' : 'Send for approval'}</Button>
+            </>
+          }
+    >
+        
 
-        <form id="loan-form" onSubmit={handleSubmit(onSubmit)} className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-6">
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Employee</label>
-            <SearchableSelect
+        <form id="loan-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <Field label="Who?" error={errors.employeeId?.message}><SearchableSelect
               name="employeeId"
               control={control}
               options={employees.map((emp: any) => ({ 
@@ -114,65 +112,25 @@ export default function IssueLoanModal({ isOpen, onClose, onSuccess, initialData
               }))}
               placeholder="Search employee..."
               isLoading={isLoadingEmployees}
-            />
-            {errors.employeeId && <p className="text-xs text-destructive">{errors.employeeId.message}</p>}
-          </div>
+            /></Field>
 
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Loan Type</label>
-            <select {...register('type')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary">
+          <Field label="What kind?" error={errors.type?.message}><select {...register('type')} className={inputClass}>
               <option value="Personal Loan">Personal Loan</option>
               <option value="Salary Advance">Salary Advance</option>
               <option value="Emergency Loan">Emergency Loan</option>
-            </select>
-            {errors.type && <p className="text-xs text-destructive">{errors.type.message}</p>}
-          </div>
+            </select></Field>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Total Amount (QAR)</label>
-              <input type="number" {...register('totalAmount')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background" placeholder="e.g. 5000" />
-              {errors.totalAmount && <p className="text-xs text-destructive">{errors.totalAmount.message}</p>}
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Number of Installments</label>
-              <input type="number" {...register('installments')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background" min="1" max="60" />
-              {errors.installments && <p className="text-xs text-destructive">{errors.installments.message}</p>}
-            </div>
+            <Field label="How much? (QAR)" error={errors.totalAmount?.message}><input type="number" {...register('totalAmount')} className={inputClass} placeholder="e.g. 5000" /></Field>
+            <Field label="Pay back over (months)" error={errors.installments?.message}><input type="number" {...register('installments')} className={inputClass} min="1" max="60" /></Field>
           </div>
 
           {totalAmount > 0 && installments > 0 && (
-            <div className="p-3 bg-muted/50 rounded-lg border border-border text-sm flex justify-between items-center">
-              <span className="text-muted-foreground font-medium">Estimated Monthly Deduction:</span>
-              <span className="font-bold text-foreground">QAR {monthlyDeduction}</span>
-            </div>
+            <Note>Comes off the salary each month: <b className="font-medium">{monthlyDeduction} QAR</b></Note>
           )}
 
-          <div className="space-y-1">
-            <label className="text-sm font-medium">Reason</label>
-            <textarea {...register('reason')} rows={3} className="w-full px-3.5 py-2.5 text-base sm:text-sm border rounded-xl resize-none bg-background" placeholder="Provide reason for loan..." />
-            {errors.reason && <p className="text-xs text-destructive">{errors.reason.message}</p>}
-          </div>
+          <Field label="What is it for?" error={errors.reason?.message}><textarea {...register('reason')} rows={3} className={inputClass} placeholder="Provide reason for loan..." /></Field>
         </form>
-
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-border bg-muted/30 flex items-center justify-end gap-2.5 shrink-0">
-          <button 
-            type="button" 
-            onClick={onClose} 
-            className="px-4 py-2.5 min-h-[44px] border border-input rounded-xl hover:bg-muted transition-colors text-xs sm:text-sm font-semibold"
-          >
-            Cancel
-          </button>
-          <button 
-            form="loan-form"
-            type="submit" 
-            disabled={isSubmitting} 
-            className="flex items-center justify-center px-6 py-2.5 min-h-[44px] bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 text-xs sm:text-sm font-semibold shadow-sm"
-          >
-            {isSubmitting ? 'Saving...' : <><Send className="h-4 w-4 mr-2" />{initialData ? 'Update Loan' : 'Submit Request'}</>}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,37 +1,38 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, ChevronRight, ChevronLeft, Save, Plus, Trash2, User } from 'lucide-react';
+import { Plus, Trash2, Upload, User } from 'lucide-react';
 import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
+import { Button, Chip, Dialog, Field, IconAction, Steps, inputClass, money } from '@/components/ui';
 
 const employeeSchema = z.object({
   empCode: z.string().optional(),
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
-  email: z.string().email('Invalid email format').or(z.literal('')).optional(),
+  firstName: z.string().min(1, 'Write the first name'),
+  lastName: z.string().min(1, 'Write the last name'),
+  email: z.string().email('That email does not look right').or(z.literal('')).optional(),
   phone: z.string().optional().or(z.literal('')),
-  designation: z.string().min(1, 'Designation is required'),
-  department: z.string().min(1, 'Department is required'),
+  designation: z.string().min(1, 'Write the job'),
+  department: z.string().min(1, 'Write the department'),
   employeeCategory: z.string().default('Office'),
-  nationality: z.string().min(1, 'Nationality is required').default('Unknown'),
-  joinDate: z.string().min(1, 'Join date is required'),
+  nationality: z.string().min(1, 'Write the nationality').default('Unknown'),
+  joinDate: z.string().min(1, 'Choose the joining date'),
   probationPeriod: z.coerce.number().min(0).max(180),
   status: z.enum(['ACTIVE', 'ON_LEAVE', 'PROBATION', 'TERMINATED', 'RESIGNED']).default('ACTIVE').optional(),
   
-  qidNumber: z.string().regex(/^\d{11}$/, 'QID must be exactly 11 digits'),
+  qidNumber: z.string().regex(/^\d{11}$/, 'A Qatar ID has 11 digits'),
   qidExpiry: z.string().optional().or(z.literal('')),
-  passportNumber: z.string().min(5, 'Passport is required'),
+  passportNumber: z.string().min(5, 'Write the passport number'),
   passportExpiry: z.string().optional().or(z.literal('')),
   
-  basicSalary: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0, 'Basic Salary cannot be negative')).default(0),
+  basicSalary: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0, 'The salary cannot be below zero')).default(0),
   housingAllowance: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
   transportAllowance: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
   otherAllowances: z.preprocess((val) => (val === '' || val === undefined || val === null ? 0 : Number(val)), z.number().min(0)).default(0),
   bankName: z.string().optional().or(z.literal('')),
-  bankIban: z.string().regex(/^QA[a-zA-Z0-9]{27}$/i, 'IBAN must start with QA and be exactly 29 chars').optional().or(z.literal('')),
+  bankIban: z.string().regex(/^QA[a-zA-Z0-9]{27}$/i, 'An IBAN starts with QA and has 29 characters').optional().or(z.literal('')),
   annualLeaveDays: z.preprocess((val) => (val === '' || val === undefined || val === null ? 30 : Number(val)), z.number().min(0).max(365)).default(30).optional(),
   customLeaveBalance: z.preprocess((val) => (val === '' || val === undefined || val === null ? undefined : Number(val)), z.number().min(0)).optional().nullable(),
 
@@ -43,7 +44,7 @@ const employeeSchema = z.object({
     if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'A valid email is required to create a login account',
+        message: 'They need an email to sign in',
         path: ['email']
       });
     }
@@ -363,8 +364,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
       queryClient.invalidateQueries({ queryKey: ["payroll"] });
       queryClient.invalidateQueries({ queryKey: ["employee"] });
       toast({
-        title: 'Success',
-        description: resolvedData?.id ? 'Employee details updated successfully.' : 'New employee registered successfully.',
+        title: resolvedData?.id ? 'Details saved' : 'Person added',
         type: 'success'
       });
       onSuccess();
@@ -372,8 +372,8 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
     } catch (error: any) {
       console.error('Failed to create/update employee', error);
       toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to save employee. Please verify required fields.',
+        title: 'Not saved',
+        description: error.response?.data?.message || 'Check the required boxes and try again.',
         type: 'error'
       });
     } finally {
@@ -381,366 +381,125 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
     }
   };
 
+  const photo = profileImageBase64 || resolvedData?.profileImageUrl;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-card w-full max-w-2xl rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">{resolvedData ? 'Edit Employee' : 'Add New Employee'}</h2>
-          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="px-3 sm:px-6 py-2.5 sm:py-3 border-b border-border flex items-center justify-between bg-muted/30 overflow-x-auto whitespace-nowrap scrollbar-none shrink-0">
-          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
-            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 1 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>1</span>
-            <span className={step >= 1 ? 'text-foreground' : 'text-muted-foreground'}>Personal</span>
-          </div>
-          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
-            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 2 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>2</span>
-            <span className={step >= 2 ? 'text-foreground' : 'text-muted-foreground'}>Compliance</span>
-          </div>
-          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
-            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 3 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>3</span>
-            <span className={step >= 3 ? 'text-foreground' : 'text-muted-foreground'}>Salary</span>
-          </div>
-          <div className="h-px bg-border w-3 sm:w-4 md:flex-1 mx-1 sm:mx-2 md:mx-4"></div>
-          <div className="flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm font-medium">
-            <span className={`flex-shrink-0 w-5 sm:w-6 h-5 sm:h-6 flex items-center justify-center rounded-full text-[11px] sm:text-xs ${step >= 4 ? 'bg-primary text-primary-foreground font-bold' : 'bg-muted text-muted-foreground'}`}>4</span>
-            <span className={step >= 4 ? 'text-foreground' : 'text-muted-foreground'}>Documents</span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6 flex-1">
-          {step === 1 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              <div className="space-y-1 col-span-2">
-                <label className="text-sm font-medium">Profile Image</label>
-                <div className="flex items-center space-x-4">
-                  <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center overflow-hidden border border-border">
-                    {profileImageBase64 || resolvedData?.profileImageUrl ? (
-                      <img src={profileImageBase64 || resolvedData?.profileImageUrl} alt="Profile" className="w-full h-full object-cover" />
-                    ) : (
-                      <User className="w-8 h-8 text-muted-foreground" />
-                    )}
-                  </div>
-                  <input type="file" accept="image/*" onChange={async (e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      setProfileImageBase64(await fileToBase64(e.target.files[0]));
-                    }
-                  }} className="text-sm" />
-                </div>
-              </div>
-              <div className="space-y-1 col-span-2">
-                <label className="text-sm font-medium">Employee ID (Emp Code)</label>
-                <input {...register('empCode')} placeholder="e.g. EMP-10025" className="w-full px-3 py-2 border rounded-md font-mono" />
-                {errors.empCode && <p className="text-xs text-destructive">{errors.empCode.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">First Name</label>
-                <input {...register('firstName')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.firstName && <p className="text-xs text-destructive">{errors.firstName.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Last Name</label>
-                <input {...register('lastName')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.lastName && <p className="text-xs text-destructive">{errors.lastName.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Email</label>
-                <input type="email" {...register('email')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.email && <p className="text-xs text-destructive">{errors.email.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Phone</label>
-                <input {...register('phone')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.phone && <p className="text-xs text-destructive">{errors.phone.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Department</label>
-                <input {...register('department')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.department && <p className="text-xs text-destructive">{errors.department.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Designation</label>
-                <input {...register('designation')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.designation && <p className="text-xs text-destructive">{errors.designation.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Employee Category</label>
-                <select {...register('employeeCategory')} className="w-full px-3 py-2 border rounded-md bg-background">
-                  <option value="Office">Office</option>
-                  <option value="On-site">On-site</option>
-                  <option value="Remote">Remote</option>
-                  <option value="Hybrid">Hybrid</option>
-                </select>
-                {errors.employeeCategory && <p className="text-xs text-destructive">{errors.employeeCategory.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Nationality</label>
-                <input {...register('nationality')} className="w-full px-3 py-2 border rounded-md" placeholder="e.g. Qatari" />
-                {errors.nationality && <p className="text-xs text-destructive">{errors.nationality.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Join Date</label>
-                <input type="date" {...register('joinDate')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.joinDate && <p className="text-xs text-destructive">{errors.joinDate.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Probation (Days)</label>
-                <input type="number" {...register('probationPeriod')} defaultValue={180} className="w-full px-3 py-2 border rounded-md" />
-                {errors.probationPeriod && <p className="text-xs text-destructive">{errors.probationPeriod.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Employee Status</label>
-                <select {...register('status')} className="w-full px-3 py-2 border rounded-md bg-background">
-                  <option value="ACTIVE">Active</option>
-                  <option value="ON_LEAVE">On Leave</option>
-                  <option value="PROBATION">Probation</option>
-                  <option value="TERMINATED">Terminated</option>
-                  <option value="RESIGNED">Resigned</option>
-                </select>
-                {errors.status && <p className="text-xs text-destructive">{errors.status.message as string}</p>}
-              </div>
-
-              <div className="space-y-1 col-span-2 mt-4 pt-4 border-t border-border">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input type="checkbox" {...register('createLogin')} className="rounded border-input text-primary focus:ring-primary h-4 w-4" />
-                  <span className="text-sm font-medium text-foreground">Create Login Account for this Employee (RBAC)</span>
-                </label>
-              </div>
-
-              {watch('createLogin') && (
-                <>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Password</label>
-                    <input type="password" {...register('password')} className="w-full px-3 py-2 border rounded-md" placeholder="Minimum 6 characters" />
-                    {errors.password && <p className="text-xs text-destructive">{errors.password.message as string}</p>}
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Role</label>
-                    <select {...register('roleId')} className="w-full px-3 py-2 border rounded-md bg-background">
-                      <option value="">Select a role...</option>
-                      {roles.map(r => (
-                        <option key={r.id} value={r.id}>{r.name}</option>
-                      ))}
-                    </select>
-                    {errors.roleId && <p className="text-xs text-destructive">{errors.roleId.message as string}</p>}
-                  </div>
-                </>
-              )}
+    <Dialog
+      wide
+      onClose={onClose}
+      title={resolvedData ? `Change ${resolvedData.firstName || 'employee'}'s details` : 'Add a person'}
+      footer={
+        <>
+          {step > 1 ? <Button type="button" variant="outline" className="mr-auto" onClick={() => setStep((s) => s - 1)}>Back</Button> : <Button type="button" variant="outline" className="mr-auto" onClick={onClose}>Cancel</Button>}
+          {step < 4
+            ? <Button key="next" type="button" onClick={nextStep}>Next</Button>
+            : <Button key="save" type="submit" form="employee-form" isLoading={isSubmitting}>{resolvedData ? 'Save changes' : 'Add person'}</Button>}
+        </>
+      }
+    >
+      <div className="mb-6 rounded-xl bg-muted px-4 py-3"><Steps current={step - 1} items={['About', 'Papers', 'Pay and leave', 'More papers']} /></div>
+      <form id="employee-form" onSubmit={handleSubmit(onSubmit)}>
+        {step === 1 && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="flex items-center gap-4 sm:col-span-2">
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">
+                {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <User className="h-7 w-7 text-muted-foreground" />}
+              </span>
+              <FilePick label={photo ? 'Change photo' : 'Add a photo'} onPick={async (file) => setProfileImageBase64(await fileToBase64(file))} />
             </div>
-          )}
+            <Field label="First name" error={errors.firstName?.message as string}><input className={inputClass} {...register('firstName')} /></Field>
+            <Field label="Last name" error={errors.lastName?.message as string}><input className={inputClass} {...register('lastName')} /></Field>
+            <Field label="Job" error={errors.designation?.message as string}><input className={inputClass} {...register('designation')} /></Field>
+            <Field label="Department" error={errors.department?.message as string}><input className={inputClass} {...register('department')} /></Field>
+            <Field label="Employee code" hint="Leave it empty and one is made for you." error={errors.empCode?.message as string}><input className={inputClass} placeholder="EMP-10025" {...register('empCode')} /></Field>
+            <Field label="Nationality" error={errors.nationality?.message as string}><input className={inputClass} placeholder="Qatari" {...register('nationality')} /></Field>
+            <Field label="Phone" error={errors.phone?.message as string}><input className={inputClass} type="tel" {...register('phone')} /></Field>
+            <Field label="Email" error={errors.email?.message as string}><input className={inputClass} type="email" {...register('email')} /></Field>
+            <Field label="Joined on" error={errors.joinDate?.message as string}><input className={inputClass} type="date" {...register('joinDate')} /></Field>
+            <Field label="Trial period (days)" error={errors.probationPeriod?.message as string}><input className={inputClass} type="number" {...register('probationPeriod')} /></Field>
+            <Field label="Works from" error={errors.employeeCategory?.message as string}><select className={inputClass} {...register('employeeCategory')}><option value="Office">Office</option><option value="On-site">On site</option><option value="Remote">Remote</option><option value="Hybrid">Hybrid</option></select></Field>
+            <Field label="Status" error={errors.status?.message as string}><select className={inputClass} {...register('status')}><option value="ACTIVE">Working</option><option value="ON_LEAVE">On leave</option><option value="PROBATION">On trial</option><option value="TERMINATED">Ended by company</option><option value="RESIGNED">Resigned</option></select></Field>
 
-          {step === 2 && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Qatar ID Number</label>
-                <input {...register('qidNumber')} maxLength={11} className="w-full px-3 py-2 border rounded-md" placeholder="11 digits" />
-                {errors.qidNumber && <p className="text-xs text-destructive">{errors.qidNumber.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">QID Expiry Date</label>
-                <input type="date" {...register('qidExpiry')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.qidExpiry && <p className="text-xs text-destructive">{errors.qidExpiry.message as string}</p>}
-              </div>
-              <div className="space-y-1 col-span-2">
-                <label className="text-sm font-medium">QID Document Image</label>
-                <input type="file" accept="image/*" onChange={async (e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setQidImageBase64(await fileToBase64(e.target.files[0]));
-                  }
-                }} className="w-full px-3 py-2 border rounded-md text-sm" />
-                {qidImageBase64 && (
-                  <div className="mt-2 flex items-center gap-2">
-                    {qidImageBase64.startsWith('data:image/') && (
-                      <img src={qidImageBase64} alt="QID Preview" className="h-10 w-16 object-cover rounded border border-border" />
-                    )}
-                    <span className="text-xs text-emerald-600 font-medium">✓ QID Document attached</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-1 mt-4">
-                <label className="text-sm font-medium">Passport Number</label>
-                <input {...register('passportNumber')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.passportNumber && <p className="text-xs text-destructive">{errors.passportNumber.message as string}</p>}
-              </div>
-              <div className="space-y-1 mt-4">
-                <label className="text-sm font-medium">Passport Expiry Date</label>
-                <input type="date" {...register('passportExpiry')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.passportExpiry && <p className="text-xs text-destructive">{errors.passportExpiry.message as string}</p>}
-              </div>
-              <div className="space-y-1 col-span-2">
-                <label className="text-sm font-medium">Passport Document Image</label>
-                <input type="file" accept="image/*" onChange={async (e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    setPassportImageBase64(await fileToBase64(e.target.files[0]));
-                  }
-                }} className="w-full px-3 py-2 border rounded-md text-sm" />
-                {passportImageBase64 && (
-                  <div className="mt-2 flex items-center gap-2">
-                    {passportImageBase64.startsWith('data:image/') && (
-                      <img src={passportImageBase64} alt="Passport Preview" className="h-10 w-16 object-cover rounded border border-border" />
-                    )}
-                    <span className="text-xs text-emerald-600 font-medium">✓ Passport Document attached</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Basic Salary (QAR)</label>
-                <input type="number" {...register('basicSalary')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.basicSalary && <p className="text-xs text-destructive">{errors.basicSalary.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Housing Allowance (QAR)</label>
-                <input type="number" {...register('housingAllowance')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.housingAllowance && <p className="text-xs text-destructive">{errors.housingAllowance.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Transport Allowance (QAR)</label>
-                <input type="number" {...register('transportAllowance')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.transportAllowance && <p className="text-xs text-destructive">{errors.transportAllowance.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Other Allowances (QAR)</label>
-                <input type="number" {...register('otherAllowances')} className="w-full px-3 py-2 border rounded-md" />
-                {errors.otherAllowances && <p className="text-xs text-destructive">{errors.otherAllowances.message as string}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Bank Name</label>
-                <input {...register('bankName')} className="w-full px-3 py-2 border rounded-md" placeholder="e.g. QNB" />
-                {errors.bankName && <p className="text-xs text-destructive">{errors.bankName.message as string}</p>}
-              </div>
-              <div className="space-y-1 col-span-2">
-                <label className="text-sm font-medium">Bank IBAN</label>
-                <input {...register('bankIban')} maxLength={29} className="w-full px-3 py-2 border rounded-md" placeholder="QA..." />
-                {errors.bankIban && <p className="text-xs text-destructive">{errors.bankIban.message as string}</p>}
-              </div>
-
-              {/* Leave Settings */}
-              <div className="col-span-2 pt-2 border-t border-border mt-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-                  Leave Entitlement & Initial Balance
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Annual Leave Entitlement (Days/Year)</label>
-                    <input 
-                      type="number" 
-                      step="1"
-                      min="0"
-                      max="365"
-                      {...register('annualLeaveDays')} 
-                      className="w-full px-3 py-2 border rounded-md" 
-                      placeholder="30"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Standard Qatar Law rate is 30 days per year.</p>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Initial / Custom Leave Balance (Days)</label>
-                    <input 
-                      type="number" 
-                      step="0.5"
-                      min="0"
-                      max="365"
-                      {...register('customLeaveBalance')} 
-                      className="w-full px-3 py-2 border rounded-md" 
-                      placeholder="Leave blank for automatic tenure accrual"
-                    />
-                    <p className="text-[11px] text-muted-foreground">Optional. Set if onboarding with an existing balance.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 4 && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-sm font-medium">Additional Custom Documents (Optional)</h3>
-                <button type="button" onClick={handleCustomDocAdd} className="flex items-center text-sm text-primary hover:underline">
-                  <Plus className="h-4 w-4 mr-1" /> Add Document
-                </button>
-              </div>
-              
-              {customDocs.length === 0 ? (
-                <div className="text-center p-6 border-2 border-dashed border-border rounded-lg text-muted-foreground text-sm">
-                  No additional documents. Click "Add Document" to upload custom images.
-                </div>
-              ) : (
-                customDocs.map((doc, idx) => (
-                  <div key={idx} className="flex items-start space-x-4 p-4 border border-border rounded-lg bg-muted/10">
-                    <div className="flex-1 space-y-3">
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground">Document Name / Title</label>
-                        <input 
-                          type="text" 
-                          value={doc.title}
-                          onChange={(e) => {
-                            const updated = [...customDocs];
-                            updated[idx].title = e.target.value;
-                            setCustomDocs(updated);
-                          }}
-                          className="w-full px-3 py-1.5 mt-1 border rounded-md text-sm"
-                          placeholder="e.g. Experience Certificate"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs font-medium text-muted-foreground">Upload Image</label>
-                        <div className="flex items-center space-x-2 mt-1">
-                          <input 
-                            type="file" 
-                            accept="image/*" 
-                            onChange={async (e) => {
-                              if (e.target.files && e.target.files[0]) {
-                                const base64 = await fileToBase64(e.target.files[0]);
-                                const updated = [...customDocs];
-                                updated[idx].base64 = base64;
-                                setCustomDocs(updated);
-                              }
-                            }}
-                            className="w-full px-3 py-1.5 border rounded-md text-sm bg-background"
-                          />
-                          {doc.base64 && <span className="text-green-600 text-xs font-medium whitespace-nowrap">Attached</span>}
-                        </div>
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => handleCustomDocRemove(idx)} className="p-2 text-destructive hover:bg-destructive/10 rounded-md">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          <div className="flex justify-between pt-4 border-t border-border mt-6">
-            {step > 1 ? (
-              <button type="button" onClick={() => setStep(s => s - 1)} className="flex items-center px-4 py-2 border border-input rounded-md hover:bg-muted transition-colors">
-                <ChevronLeft className="h-4 w-4 mr-2" /> Back
-              </button>
-            ) : <div></div>}
-            
-            {step < 4 ? (
-              <button type="button" onClick={nextStep} className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
-                Next <ChevronRight className="h-4 w-4 ml-2" />
-              </button>
-            ) : (
-              <button type="submit" disabled={isSubmitting} className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors disabled:opacity-50">
-                <Save className="h-4 w-4 mr-2" /> {isSubmitting ? 'Saving...' : 'Save Employee'}
-              </button>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 border-t border-border pt-4 text-sm sm:col-span-2">
+              <input type="checkbox" {...register('createLogin')} className="h-5 w-5 rounded border-input accent-primary" />
+              Let this person sign in to the app
+            </label>
+            {watch('createLogin') && (
+              <>
+                <Field label="Password" hint="At least 6 characters." error={errors.password?.message as string}><input className={inputClass} type="password" autoComplete="new-password" {...register('password')} /></Field>
+                <Field label="What can they do?" error={errors.roleId?.message as string}><select className={inputClass} {...register('roleId')}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+              </>
             )}
           </div>
-        </form>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-6">
+            <PaperBox title="Qatar ID" image={qidImageBase64} onPick={async (file) => setQidImageBase64(await fileToBase64(file))}>
+              <Field label="Number" error={errors.qidNumber?.message as string}><input className={inputClass} maxLength={11} inputMode="numeric" placeholder="11 digits" {...register('qidNumber')} /></Field>
+              <Field label="Runs out on" error={errors.qidExpiry?.message as string}><input className={inputClass} type="date" {...register('qidExpiry')} /></Field>
+            </PaperBox>
+            <PaperBox title="Passport" image={passportImageBase64} onPick={async (file) => setPassportImageBase64(await fileToBase64(file))}>
+              <Field label="Number" error={errors.passportNumber?.message as string}><input className={inputClass} {...register('passportNumber')} /></Field>
+              <Field label="Runs out on" error={errors.passportExpiry?.message as string}><input className={inputClass} type="date" {...register('passportExpiry')} /></Field>
+            </PaperBox>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Basic salary (QAR)" error={errors.basicSalary?.message as string}><input className={inputClass} type="number" {...register('basicSalary')} /></Field>
+            <Field label="Housing (QAR)" error={errors.housingAllowance?.message as string}><input className={inputClass} type="number" {...register('housingAllowance')} /></Field>
+            <Field label="Transport (QAR)" error={errors.transportAllowance?.message as string}><input className={inputClass} type="number" {...register('transportAllowance')} /></Field>
+            <Field label="Other allowances (QAR)" error={errors.otherAllowances?.message as string}><input className={inputClass} type="number" {...register('otherAllowances')} /></Field>
+            <p className="rounded-xl bg-soft px-4 py-3 text-sm text-soft-foreground sm:col-span-2">Every month: <b className="font-medium">{money(['basicSalary', 'housingAllowance', 'transportAllowance', 'otherAllowances'].reduce((sum, k) => sum + Number(watch(k as 'basicSalary') || 0), 0))} QAR</b></p>
+            <Field label="Bank" error={errors.bankName?.message as string}><input className={inputClass} placeholder="QNB" {...register('bankName')} /></Field>
+            <Field label="IBAN" hint="29 characters. The WPS file needs it." error={errors.bankIban?.message as string}><input className={inputClass} maxLength={29} placeholder="QA..." {...register('bankIban')} /></Field>
+            <Field label="Annual leave (days a year)" hint="Qatar law gives 3 weeks, or 4 weeks after five years." error={errors.annualLeaveDays?.message as string}><input className={inputClass} type="number" step="1" min="0" max="365" placeholder="30" {...register('annualLeaveDays')} /></Field>
+            <Field label="Leave left today (days)" hint="Leave it empty to work it out from the joining date." error={errors.customLeaveBalance?.message as string}><input className={inputClass} type="number" step="0.5" min="0" max="365" {...register('customLeaveBalance')} /></Field>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">Certificates, contracts or anything else to keep with this person. You can skip this.</p>
+            {customDocs.map((doc, idx) => (
+              <div key={idx} className="flex flex-wrap items-end gap-3 rounded-xl border border-border p-4">
+                <Field label="Name of the paper" className="flex-[1_1_220px]">
+                  <input type="text" className={inputClass} value={doc.title} placeholder="Experience certificate" onChange={(e) => setCustomDocs(customDocs.map((d, i) => (i === idx ? { ...d, title: e.target.value } : d)))} />
+                </Field>
+                <FilePick label={doc.base64 ? 'Change picture' : 'Choose a picture'} onPick={async (file) => { const base64 = await fileToBase64(file); setCustomDocs((docs) => docs.map((d, i) => (i === idx ? { ...d, base64 } : d))); }} />
+                {doc.base64 && <Chip tone="ok" className="mb-2.5">Added</Chip>}
+                <IconAction danger label="Remove this paper" onClick={() => handleCustomDocRemove(idx)}><Trash2 /></IconAction>
+              </div>
+            ))}
+            <Button type="button" variant="outline" onClick={handleCustomDocAdd}><Plus className="mr-2 h-4 w-4" />Add a paper</Button>
+          </div>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+function FilePick({ label, onPick }: { label: string; onPick: (file: File) => void }) {
+  return (
+    <label className="inline-flex min-h-[46px] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
+      <Upload className="h-4 w-4" />{label}
+      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; if (file) onPick(file); }} />
+    </label>
+  );
+}
+
+function PaperBox({ title, image, onPick, children }: { title: string; image: string; onPick: (file: File) => void; children: React.ReactNode }) {
+  return (
+    <fieldset className="rounded-xl border border-border p-4">
+      <legend className="px-1 font-medium">{title}</legend>
+      <div className="grid gap-5 sm:grid-cols-2">{children}</div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <FilePick label={image ? 'Change picture' : 'Add a picture'} onPick={onPick} />
+        {image.startsWith('data:image/') && <img src={image} alt="" className="h-12 w-20 rounded-lg border border-border object-cover" />}
+        {image && <Chip tone="ok">Added</Chip>}
       </div>
-    </div>
+    </fieldset>
   );
 }

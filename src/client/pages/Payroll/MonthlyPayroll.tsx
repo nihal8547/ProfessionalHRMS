@@ -1,22 +1,17 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Download,
-  FileText,
-  Printer,
-  Calculator,
-  Users,
-  Banknote,
-  TrendingDown,
-  Landmark,
-  Lock
-} from "lucide-react";
 import api from "@/lib/api";
-import { StatusCard } from "@/components/ui/StatusCard";
-import { DataTable } from "@/components/ui/DataTable";
+import { toast } from '@/hooks/useToast';
 import WPSGeneratorModal from "./WPSGeneratorModal";
 import PayslipModal from "@/components/payroll/PayslipModal";
+import { AlertTriangle, ChevronLeft, ChevronRight, FileText, Lock, Unlock } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { format, subMonths } from "date-fns";
+import { Button, EmptyState, LoadingState, Note, PageHeader, Panel, Person, SearchBox, Split, Steps, KeyValues, Table, money, textAction } from '@/components/ui';
+
+const fixedPay = (r: any) => Number(r.basicSalary) + Number(r.housingAllowance) + Number(r.transportAllowance) + Number(r.otherAllowances);
+const takenOff = (r: any) => Number(r.sickLeaveDeduction) + Number(r.absenceDeduction) + Number(r.otherDeductions);
+const num = (text: string) => <span className="block text-right">{text}</span>;
 
 export default function MonthlyPayroll() {
   const currentMonth = format(new Date(), "yyyy-MM");
@@ -44,7 +39,7 @@ export default function MonthlyPayroll() {
 
   const lockPayrollMutation = useMutation({
     mutationFn: async () => {
-      if (!confirm("Are you sure you want to finalize and lock the payroll for this month? This action cannot be undone.")) {
+      if (!confirm("Lock this month? The amounts will stop changing and you can make the bank file.")) {
         throw new Error("Cancelled by user");
       }
       const res = await api.post("/payroll/lock", {
@@ -54,18 +49,18 @@ export default function MonthlyPayroll() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payroll", selectedMonth] });
-      alert("Payroll finalized and locked successfully!");
+      toast({ title: 'Month locked', description: 'You can make the WPS file now.', type: 'success' });
     },
     onError: (error: any) => {
       if (error.message !== "Cancelled by user") {
-        alert(error.response?.data?.message || "Failed to lock payroll");
+        toast({ title: 'Failed to lock payroll', description: error.response?.data?.message, type: 'error' });
       }
     },
   });
 
   const unlockPayrollMutation = useMutation({
     mutationFn: async () => {
-      if (!confirm("Are you sure you want to unlock this payroll? This will revert it to live mode.")) {
+      if (!confirm("Unlock this month? The amounts will follow hours, leave and loans again.")) {
         throw new Error("Cancelled by user");
       }
       const res = await api.post("/payroll/unlock", {
@@ -75,31 +70,25 @@ export default function MonthlyPayroll() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["payroll", selectedMonth] });
-      alert("Payroll unlocked successfully!");
+      toast({ title: 'Month unlocked', type: 'success' });
     },
     onError: (error: any) => {
       if (error.message !== "Cancelled by user") {
-        alert(error.response?.data?.message || "Failed to unlock payroll");
+        toast({ title: 'Failed to unlock payroll', description: error.response?.data?.message, type: 'error' });
       }
     },
   });
 
   const summary = useMemo(() => {
-    let gross = 0;
-    let deductions = 0;
-    let net = 0;
-    payrollData.forEach((rec: any) => {
-      const eGross =
-        Number(rec.basicSalary) +
-        Number(rec.housingAllowance) +
-        Number(rec.transportAllowance) +
-        Number(rec.otherAllowances) +
-        Number(rec.extraHoursPay);
-      gross += eGross;
-      deductions += (Number(rec.sickLeaveDeduction) + Number(rec.absenceDeduction) + Number(rec.otherDeductions));
-      net += Number(rec.netSalary);
-    });
-    return { gross, deductions, net, count: payrollData.length };
+    const total = (pick: (r: any) => number) => payrollData.reduce((sum: number, r: any) => sum + pick(r), 0);
+    const fixed = total(fixedPay);
+    return {
+      fixed,
+      gross: fixed + total((r) => Number(r.extraHoursPay)),
+      deductions: total(takenOff),
+      net: total((r) => Number(r.netSalary)),
+      count: payrollData.length,
+    };
   }, [payrollData]);
 
   const monthOptions = Array.from({ length: 12 }).map((_, i) => {
@@ -107,188 +96,94 @@ export default function MonthlyPayroll() {
     return format(d, "yyyy-MM");
   });
 
-  const columns = [
-    {
-      header: "Employee",
-      accessor: (row: any) => (
-        <div>
-          <div className="font-medium text-foreground">
-            {row.employee?.firstName} {row.employee?.lastName}
-          </div>
-          <div className="text-xs text-muted-foreground">
-            {row.employee?.empCode} | QID: {row.employee?.qidNumber}
-          </div>
-        </div>
-      ),
-    },
-    {
-      header: "Basic + Allowances",
-      accessor: (row: any) => {
-        const total =
-          Number(row.basicSalary) +
-          Number(row.housingAllowance) +
-          Number(row.transportAllowance) +
-          Number(row.otherAllowances);
-        return <span className="font-mono">QAR {total.toFixed(2)}</span>;
-      },
-    },
-    {
-      header: "Overtime",
-      accessor: (row: any) => (
-        <span className="font-mono text-green-600">
-          QAR {Number(row.extraHoursPay).toFixed(2)}
-        </span>
-      ),
-    },
-    {
-      header: "Deductions",
-      accessor: (row: any) => {
-        const d = Number(row.sickLeaveDeduction) + Number(row.absenceDeduction) + Number(row.otherDeductions);
-        return (
-        <span className="font-mono text-destructive">
-          QAR {d.toFixed(2)}
-        </span>
-      )},
-    },
-    {
-      header: "Net Salary",
-      accessor: (row: any) => (
-        <span className="font-mono font-bold text-primary">
-          QAR {Number(row.netSalary).toFixed(2)}
-        </span>
-      ),
-    },
-    {
-      header: "Actions",
-      accessor: (row: any) => (
-        <button
-          onClick={() => setSelectedRecordForPayslip(row)}
-          className="p-1.5 text-muted-foreground hover:text-primary transition-colors bg-muted rounded-md"
-          title="Print Payslip"
-        >
-          <Printer className="h-4 w-4" />
-        </button>
-      ),
-    },
-  ];
+  const monthDate = new Date(`${selectedMonth}-01T00:00:00`);
+  const monthIndex = monthOptions.indexOf(selectedMonth);
+  const [search, setSearch] = useState('');
+  const rows = payrollData.filter((r: any) =>
+    `${r.employee?.firstName} ${r.employee?.lastName} ${r.employee?.empCode} ${r.employee?.qidNumber}`.toLowerCase().includes(search.trim().toLowerCase())
+  );
+  const noIban = payrollData.filter((r: any) => !r.employee?.bankIban);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Monthly Payroll & WPS
-          </h1>
-          <div className="text-xs sm:text-sm text-muted-foreground flex flex-wrap items-center gap-2 mt-1">
-            <span>Disbursements and Qatar SIF WPS generation.</span>
-            {!isLocked && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Sync
-              </span>
-            )}
-            {isLocked && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold">
-                <Lock className="w-3 h-3" />
-                Locked
-              </span>
-            )}
+      <PageHeader
+        title={`${format(monthDate, 'MMMM')} payroll`}
+        description={
+          isLocked
+            ? `${summary.count} people. The amounts are locked, so you can make the bank file.`
+            : `${summary.count} people, paid through WPS. Check the amounts, then lock the month to make the bank file.`
+        }
+        actions={
+          <div className="flex items-center gap-1 text-sm font-medium">
+            <button type="button" aria-label="Month before" className={textAction} disabled={monthIndex >= monthOptions.length - 1} onClick={() => setSelectedMonth(monthOptions[monthIndex + 1])}><ChevronLeft className="h-4 w-4" /></button>
+            <select aria-label="Month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="min-h-[44px] rounded-lg border border-input bg-card px-3">
+              {monthOptions.map((m) => <option key={m} value={m}>{format(new Date(`${m}-01T00:00:00`), 'MMMM yyyy')}</option>)}
+            </select>
+            <button type="button" aria-label="Month after" className={textAction} disabled={monthIndex <= 0} onClick={() => setSelectedMonth(monthOptions[monthIndex - 1])}><ChevronRight className="h-4 w-4" /></button>
           </div>
-        </div>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="flex-1 sm:flex-initial px-3 py-1.5 bg-card border border-input rounded-lg text-xs font-medium focus:outline-none focus:ring-2 focus:ring-primary/50"
+      <Panel><Steps current={isLocked ? 2 : 0} items={['Check amounts', 'Lock the month', 'Make WPS file', 'Print payslips']} /></Panel>
+
+      <Split
+        aside={
+          <Panel>
+            <p className="text-sm text-muted-foreground">To pay in total</p>
+            <p className="mb-4 mt-1 text-4xl font-medium tabular-nums">{money(Math.round(summary.net * 100) / 100)} <span className="text-base font-normal text-muted-foreground">QAR</span></p>
+            <KeyValues items={[
+              ['Basic and allowances', money(summary.fixed)],
+              ['Overtime', `+ ${money(summary.gross - summary.fixed)}`],
+              ['Deductions', `− ${money(summary.deductions)}`],
+            ]} />
+            <div className="mt-5 grid gap-3">
+              {isLocked ? (
+                <>
+                  <Button onClick={() => setIsWpsModalOpen(true)}><FileText className="mr-2 h-4 w-4" />Make WPS file</Button>
+                  <Button variant="outline" isLoading={unlockPayrollMutation.isPending} onClick={() => unlockPayrollMutation.mutate()}><Unlock className="mr-2 h-4 w-4" />Unlock this month</Button>
+                </>
+              ) : (
+                <Button disabled={payrollData.length === 0} isLoading={lockPayrollMutation.isPending} onClick={() => lockPayrollMutation.mutate()}><Lock className="mr-2 h-4 w-4" />Amounts are right, lock</Button>
+              )}
+            </div>
+            {!isLocked && <p className="mt-3 text-sm text-muted-foreground">Until you lock it, the amounts follow changes in hours, leave and loans.</p>}
+          </Panel>
+        }
+      >
+        {noIban.length > 0 && (
+          <Note
+            tone="bad"
+            icon={<AlertTriangle className="h-5 w-5" />}
+            action={<Link to={`/employees/${noIban[0].employeeId}`} className="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-card px-4 font-medium text-primary">Add IBAN</Link>}
           >
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-
-          {!isLocked && (
-            <button
-              onClick={() => lockPayrollMutation.mutate()}
-              disabled={lockPayrollMutation.isPending || isLoading || payrollData.length === 0}
-              className="flex-1 sm:flex-initial flex items-center justify-center px-3 py-1.5 bg-secondary text-secondary-foreground border border-border rounded-lg hover:bg-secondary/80 transition-colors disabled:opacity-50 text-xs font-semibold"
+            <b className="font-medium text-foreground">{noIban[0].employee?.firstName} {noIban[0].employee?.lastName}{noIban.length > 1 ? ` and ${noIban.length - 1} more have` : ' has'} no IBAN.</b> The bank will reject the file without it.
+          </Note>
+        )}
+        <Panel title="Check amounts" actions={<SearchBox value={search} onChange={setSearch} placeholder="Name, code or QID" className="w-full sm:w-64" />}>
+          {isLoading ? <LoadingState /> : (
+            <Table
+              minWidth={680}
+              head={['Person', num('Basic and allowances'), num('Overtime'), num('Deductions'), num('They get'), '']}
+              empty={<EmptyState title={search ? 'Nobody matches that search' : `No active people in ${format(monthDate, 'MMMM yyyy')}`} />}
             >
-              <Lock className="h-3.5 w-3.5 mr-1.5" />
-              {lockPayrollMutation.isPending ? "Locking..." : "Lock Payroll"}
-            </button>
+              {rows.map((row: any) => (
+                <tr key={row.id}>
+                  <td><Person name={`${row.employee?.firstName} ${row.employee?.lastName}`} detail={`${row.employee?.empCode}, QID ${row.employee?.qidNumber || 'missing'}`} size={36} /></td>
+                  <td className="text-right tabular-nums">{money(fixedPay(row))}</td>
+                  <td className="text-right tabular-nums">{money(row.extraHoursPay)}</td>
+                  <td className="text-right tabular-nums">{money(takenOff(row))}</td>
+                  <td className="text-right font-medium tabular-nums">{money(row.netSalary)}</td>
+                  <td className="text-right"><button type="button" className={textAction} onClick={() => setSelectedRecordForPayslip(row)}>Payslip</button></td>
+                </tr>
+              ))}
+            </Table>
           )}
+          {!isLoading && rows.length > 0 && <p className="pt-4 text-sm text-muted-foreground">Showing {rows.length} of {summary.count}. Amounts in QAR.</p>}
+        </Panel>
+      </Split>
 
-          {isLocked && (
-            <button
-              onClick={() => unlockPayrollMutation.mutate()}
-              disabled={unlockPayrollMutation.isPending || isLoading}
-              className="flex-1 sm:flex-initial flex items-center justify-center px-3 py-1.5 bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-200 transition-colors disabled:opacity-50 text-xs font-semibold"
-            >
-              <Lock className="h-3.5 w-3.5 mr-1.5" />
-              {unlockPayrollMutation.isPending ? "Unlocking..." : "Unlock"}
-            </button>
-          )}
-
-          <button
-            onClick={() => setIsWpsModalOpen(true)}
-            disabled={!isLocked}
-            title={!isLocked ? "Payroll must be locked to generate WPS" : ""}
-            className="w-full sm:w-auto flex items-center justify-center px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold"
-          >
-            <Download className="h-3.5 w-3.5 mr-1.5" />
-            WPS (.SIF)
-          </button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatusCard
-          title="Processed Employees"
-          value={summary.count}
-          icon={Users}
-          variant="primary"
-        />
-        <StatusCard
-          title="Total Gross Pay"
-          value={`QAR ${summary.gross.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-          icon={Banknote}
-          variant="success"
-        />
-        <StatusCard
-          title="Total Deductions"
-          value={`QAR ${summary.deductions.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-          icon={TrendingDown}
-          variant="danger"
-        />
-        <StatusCard
-          title="Net SIF Transfer"
-          value={`QAR ${summary.net.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
-          icon={Landmark}
-          variant="purple"
-        />
-      </div>
-
-      <DataTable
-        data={payrollData}
-        columns={columns}
-        isLoading={isLoading}
-        searchPlaceholder="Search employee records..."
-        emptyTitle={`No active employees found for ${selectedMonth}.`}
-      />
-
-      <WPSGeneratorModal
-        isOpen={isWpsModalOpen}
-        onClose={() => setIsWpsModalOpen(false)}
-        month={selectedMonth}
-      />
-
-      <PayslipModal
-        isOpen={!!selectedRecordForPayslip}
-        onClose={() => setSelectedRecordForPayslip(null)}
-        record={selectedRecordForPayslip}
-      />
+      <WPSGeneratorModal key={selectedMonth} isOpen={isWpsModalOpen} onClose={() => setIsWpsModalOpen(false)} month={selectedMonth} />
+      <PayslipModal isOpen={!!selectedRecordForPayslip} onClose={() => setSelectedRecordForPayslip(null)} record={selectedRecordForPayslip ? { ...selectedRecordForPayslip, salaryMonth: format(monthDate, 'MMMM yyyy') } : null} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import React, { Suspense } from 'react';
+import { LoadingState } from '@/components/ui';
 import MainLayout from '@/components/layout/MainLayout';
 
 const EmployeeList = React.lazy(() => import('@/pages/Employees/EmployeeList'));
@@ -55,10 +56,16 @@ const AdvancedReportBuilder = React.lazy(() => import('@/pages/Reports/AdvancedR
 const Login = React.lazy(() => import('@/pages/Auth/Login'));
 const SuperAdminDashboard = React.lazy(() => import('@/pages/SuperAdmin/SuperAdminDashboard'));
 
+const NoAccess = React.lazy(() => import('@/pages/NoAccess'));
+
+const FullPageLoading = () => (
+  <div className="flex h-screen items-center justify-center"><LoadingState /></div>
+);
+
 const ProtectedRoute = ({ children, requiredModule, requiredAction }: { children: JSX.Element, requiredModule?: string, requiredAction?: string }) => {
   const { user, isLoading, hasPermission } = useAuth();
   
-  if (isLoading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (isLoading) return <FullPageLoading />;
   if (!user) return <Navigate to="/login" replace />;
 
   if (requiredModule && !hasPermission(requiredModule, requiredAction)) {
@@ -83,7 +90,7 @@ const ResetPassword = React.lazy(() => import('@/pages/Auth/ResetPassword'));
 
 export const AppRoutes = () => {
   return (
-    <Suspense fallback={<div className="flex h-screen items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<FullPageLoading />}>
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -281,7 +288,7 @@ export const AppRoutes = () => {
         <Route path="reports/advanced" element={<AdvancedReportBuilder />} />
       </Route>
 
-      <Route path="/unauthorized" element={<div className="p-8 text-red-600">Unauthorized Access</div>} />
+      <Route path="/unauthorized" element={<NoAccess />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

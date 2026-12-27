@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { ShieldCheck, Plus, Users, Edit2, Trash2, Save, UserPlus, X, AlertTriangle } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import api from '@/lib/api';
 import { useToast } from '@/hooks/useToast';
+import { Button, Dialog, Field, LoadingState, PageHeader, Panel, Split, Table, inputClass, textAction } from '@/components/ui';
 
 type Permission = 'read' | 'write' | 'delete' | 'approve';
 type Module = 'dashboard' | 'employees' | 'recruitment' | 'attendance' | 'overtime' | 'payroll' | 'leaves' | 'settings' | 'approvals' | 'loans' | 'expenses' | 'settlements' | 'documents' | 'letters' | 'compliance' | 'performance' | 'offboarding' | 'reports';
@@ -16,30 +17,30 @@ interface Role {
 }
 
 const MODULES = [
-  { id: 'dashboard', label: 'Dashboard Overview' },
-  { id: 'employees', label: 'Employee Directory & Profiles' },
-  { id: 'recruitment', label: 'Recruitment' },
-  { id: 'approvals', label: 'Approvals Inbox' },
-  { id: 'attendance', label: 'Time & Attendance' },
-  { id: 'overtime', label: 'Overtime Management' },
-  { id: 'leaves', label: 'Leave & Absence Management' },
-  { id: 'performance', label: 'Performance & Appraisals' },
-  { id: 'payroll', label: 'Payroll & WPS' },
-  { id: 'loans', label: 'Loans & Advances' },
-  { id: 'expenses', label: 'Expenses & Claims' },
-  { id: 'settlements', label: 'Final Settlements' },
-  { id: 'offboarding', label: 'Offboarding & Tickets' },
-  { id: 'reports', label: 'Reports & Analytics' },
-  { id: 'documents', label: 'Company Documents' },
-  { id: 'letters', label: 'Letters & NOCs' },
-  { id: 'compliance', label: 'Compliance & Expiry' },
-  { id: 'settings', label: 'Company Settings' },
+  { id: 'dashboard', label: 'Home' },
+  { id: 'employees', label: 'Employees' },
+  { id: 'recruitment', label: 'Hiring' },
+  { id: 'approvals', label: 'Approvals' },
+  { id: 'attendance', label: 'Attendance' },
+  { id: 'overtime', label: 'Overtime' },
+  { id: 'leaves', label: 'Leave' },
+  { id: 'performance', label: 'Reviews and warnings' },
+  { id: 'payroll', label: 'Payroll and WPS' },
+  { id: 'loans', label: 'Loans' },
+  { id: 'expenses', label: 'Expenses' },
+  { id: 'settlements', label: 'Final settlement' },
+  { id: 'offboarding', label: 'Leaving and tickets' },
+  { id: 'reports', label: 'Reports' },
+  { id: 'documents', label: 'Company papers' },
+  { id: 'letters', label: 'Letters' },
+  { id: 'compliance', label: 'Expiring papers' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export default function RolesSettings() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
-  const [view, setView] = useState<'list' | 'create' | 'edit' | 'assign'>('list');
+  const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -58,6 +59,7 @@ export default function RolesSettings() {
       setIsLoading(true);
       const { data } = await api.get('/roles');
       setRoles(data);
+      setSelectedRole((current) => data.find((r: Role) => r.id === current?.id) || current);
     } catch (error) {
       console.error('Failed to fetch roles:', error);
     } finally {
@@ -93,13 +95,8 @@ export default function RolesSettings() {
     setRoleName(role.name || '');
     setRoleDescription(role.description || '');
     setPermissions(role.permissions || {});
-    setView('edit');
-  };
-
-  const handleAssignRole = (role: Role) => {
-    setSelectedRole(role);
     setSelectedUserId('');
-    setView('assign');
+    setView('edit');
   };
 
   const togglePermission = (module: string, permission: string) => {
@@ -114,7 +111,7 @@ export default function RolesSettings() {
   };
 
   const saveRole = async () => {
-    if (!roleName) return toast({ title: 'Validation Error', description: 'Role name is required', type: 'error' });
+    if (!roleName) return toast({ title: 'Write a name for the role', type: 'error' });
     
     try {
       const payload = {
@@ -129,12 +126,12 @@ export default function RolesSettings() {
         await api.put(`/roles/${selectedRole.id}`, payload);
       }
       
-      toast({ title: 'Success', description: 'Role saved successfully', type: 'success' });
+      toast({ title: 'Role saved', type: 'success' });
       await fetchRoles();
       setView('list');
     } catch (error) {
       console.error('Failed to save role:', error);
-      toast({ title: 'Error', description: 'Failed to save role', type: 'error' });
+      toast({ title: 'The role was not saved', type: 'error' });
     }
   };
 
@@ -142,346 +139,128 @@ export default function RolesSettings() {
     if (!roleToDelete) return;
     try {
       await api.delete(`/roles/${roleToDelete}`);
-      toast({ title: 'Success', description: 'Role deleted successfully', type: 'success' });
+      toast({ title: 'Role deleted', type: 'success' });
       await fetchRoles();
     } catch (error) {
       console.error('Failed to delete role:', error);
-      toast({ title: 'Error', description: 'Failed to delete role', type: 'error' });
+      toast({ title: 'The role was not deleted', type: 'error' });
     } finally {
       setRoleToDelete(null);
     }
   };
 
   const assignRoleToUser = async () => {
-    if (!selectedRole || !selectedUserId) return toast({ title: 'Validation Error', description: 'Select an employee first', type: 'error' });
+    if (!selectedRole || !selectedUserId) return toast({ title: 'Choose a person first', type: 'error' });
     try {
       await api.post(`/roles/${selectedRole.id}/assign`, { userId: selectedUserId });
-      toast({ title: 'Success', description: 'Role assigned successfully!', type: 'success' });
+      toast({ title: 'Role given', type: 'success' });
       await fetchRoles(); // update counts
       setView('list');
     } catch (error) {
       console.error('Failed to assign role:', error);
-      toast({ title: 'Error', description: 'Failed to assign role', type: 'error' });
+      toast({ title: 'The role was not given', type: 'error' });
     }
   };
 
-  if (isLoading) {
-    return <div className="p-8 flex justify-center">Loading Roles...</div>;
-  }
+  // Open the first role, so the page never starts empty.
+  useEffect(() => {
+    if (view === 'list' && roles.length) handleEditRole(roles.find((r) => r.id === selectedRole?.id) || roles[0]);
+  }, [roles, view]);
+
+  const isSuperAdmin = !!selectedRole?.isSystem && selectedRole.name === 'Super Admin';
+  // Only a person with a login can hold a role.
+  const withLogin = employees.filter((e) => e.user?.id || e.userId);
+  const canDelete = selectedRole && !selectedRole.isSystem && selectedRole.name.toLowerCase() !== 'employee';
 
   return (
-    <div className="space-y-6 max-w-5xl p-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <ShieldCheck className="h-6 w-6 mr-2 text-primary" />
-            Roles & Permissions
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage system roles, configure granular access permissions, and assign users.
-          </p>
-        </div>
-        {view === 'list' && (
-          <button 
-            onClick={handleCreateRole}
-            className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
+    <div className="space-y-6">
+      <PageHeader
+        title="Who can do what"
+        description="A role is a set of permissions. Tick what this role may do."
+        actions={<Button onClick={handleCreateRole}><Plus className="mr-2 h-4 w-4" />New role</Button>}
+      />
+      {isLoading && roles.length === 0 ? <LoadingState /> : (
+        <Split
+          aside={
+            <>
+              <Panel title="Roles">
+                <div className="-mx-2 space-y-1">
+                  {roles.map((role) => {
+                    const active = view === 'edit' && role.id === selectedRole?.id;
+                    return (
+                      <button key={role.id} type="button" aria-pressed={active} onClick={() => handleEditRole(role)} className={`w-full rounded-lg px-3 py-2.5 text-left text-sm ${active ? 'bg-soft text-soft-foreground' : 'hover:bg-muted'}`}>
+                        <span className="block font-medium">{role.name}</span>
+                        <span className="block text-xs opacity-80">{[role.description, `${role.userCount} ${role.userCount === 1 ? 'person' : 'people'}`].filter(Boolean).join(', ')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Panel>
+              {view === 'edit' && selectedRole && (
+                <Panel title="Give this role to someone">
+                  <p className="-mt-2 mb-4 text-sm text-muted-foreground">It takes the place of the role they have now.</p>
+                  <Field label="Person">
+                    <select className={inputClass} value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
+                      <option value="">Choose a person</option>
+                      {withLogin.map((emp) => <option key={emp.id} value={emp.user?.id || emp.userId}>{emp.firstName} {emp.lastName}, {emp.empCode}</option>)}
+                    </select>
+                  </Field>
+                  {withLogin.length < employees.length && <p className="mt-2 text-xs text-muted-foreground">Only people with a login are listed.</p>}
+                  <Button variant="outline" className="mt-4 w-full" disabled={!selectedUserId} onClick={assignRoleToUser}>Give this role</Button>
+                </Panel>
+              )}
+            </>
+          }
+        >
+          <Panel
+            title={view === 'create' ? 'New role' : selectedRole?.name || ''}
+            actions={view === 'edit' && canDelete ? <button type="button" className={`${textAction} text-bad-foreground`} onClick={() => setRoleToDelete(selectedRole.id)}>Delete role</button> : undefined}
           >
-            <Plus className="h-4 w-4 mr-2" />
-            Create New Role
-          </button>
-        )}
-      </div>
-
-      {view === 'list' && (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          {/* Mobile Role Card View */}
-          <div className="sm:hidden divide-y divide-border">
-            {roles.map((role) => (
-              <div key={role.id} className="p-3.5 space-y-2 bg-card">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-foreground text-xs">{role.name}</span>
-                    {role.isSystem && (
-                      <span className="px-1.5 py-0.2 rounded-full bg-blue-100 text-blue-800 text-[9px] font-bold tracking-wide dark:bg-blue-900/30 dark:text-blue-400">
-                        SYSTEM
-                      </span>
-                    )}
-                  </div>
-                  <div className="inline-flex items-center px-2 py-0.5 rounded-full bg-muted text-foreground text-[11px] font-medium">
-                    <Users className="h-3 w-3 mr-1" />
-                    {role.userCount} users
-                  </div>
-                </div>
-
-                {role.description && (
-                  <p className="text-xs text-muted-foreground">{role.description}</p>
-                )}
-
-                <div className="flex items-center justify-end gap-1 pt-1 border-t border-border/40">
-                  <button 
-                    onClick={() => handleAssignRole(role)}
-                    className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
-                    title="Assign Users"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                  </button>
-                  <button 
-                    onClick={() => handleEditRole(role)}
-                    className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
-                    title="Edit Role"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </button>
-                  {!role.isSystem && role.name.toLowerCase() !== 'employee' && (
-                    <button 
-                      onClick={() => setRoleToDelete(role.id)}
-                      className="p-1.5 text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-border"
-                      title="Delete Role"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Desktop Table View */}
-          <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-            <table className="w-full text-sm text-left min-w-[550px]">
-              <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Role Name</th>
-                  <th className="px-6 py-4 font-semibold">Description</th>
-                  <th className="px-6 py-4 font-semibold text-center">Assigned Users</th>
-                  <th className="px-6 py-4 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {roles.map((role) => (
-                  <tr key={role.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
-                        <span className="font-semibold text-foreground">{role.name}</span>
-                        {role.isSystem && (
-                          <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold tracking-wide dark:bg-blue-900/30 dark:text-blue-400">
-                            SYSTEM
-                          </span>
-                        )}
-                      </div>
+            <div className="mb-5 grid gap-5 sm:grid-cols-2">
+              <Field label="Role name" hint={selectedRole?.isSystem ? 'This role came with the app, so its name stays.' : undefined}><input type="text" className={inputClass} value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder="Payroll assistant" disabled={selectedRole?.isSystem} /></Field>
+              <Field label="What is it for?"><input type="text" className={inputClass} value={roleDescription} onChange={(e) => setRoleDescription(e.target.value)} placeholder="Prepares salaries and loans" /></Field>
+            </div>
+            <Table minWidth={520} head={['Page', ...['See', 'Add and edit', 'Delete', 'Approve'].map((t) => <span key={t} className="block text-center">{t}</span>)]}>
+              {MODULES.map((module) => (
+                <tr key={module.id}>
+                  <td>{module.label}</td>
+                  {([['read', 'see'], ['write', 'add and edit'], ['delete', 'delete'], ['approve', 'approve']] as const).map(([perm, word]) => (
+                    <td key={perm} className="!p-0 text-center">
+                      <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`${module.label}: ${word}`}
+                          className="h-5 w-5 rounded border-input accent-primary"
+                          checked={isSuperAdmin || (permissions[module.id] || []).includes(perm)}
+                          onChange={() => togglePermission(module.id, perm)}
+                          disabled={isSuperAdmin}
+                        />
+                      </label>
                     </td>
-                    <td className="px-6 py-4 text-muted-foreground">{role.description}</td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-muted text-foreground font-medium">
-                        <Users className="h-3 w-3 mr-1.5" />
-                        {role.userCount}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end space-x-2">
-                        <button 
-                          onClick={() => handleAssignRole(role)}
-                          className="p-2 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg transition-colors border border-border"
-                          title="Assign Users"
-                        >
-                          <UserPlus className="h-4 w-4" />
-                        </button>
-                        <button 
-                          onClick={() => handleEditRole(role)}
-                          className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors border border-border"
-                          title="Edit Role"
-                        >
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        {!role.isSystem && role.name.toLowerCase() !== 'employee' && (
-                          <button 
-                            onClick={() => setRoleToDelete(role.id)}
-                            className="p-2 text-destructive hover:bg-destructive/10 rounded-lg transition-colors border border-border"
-                            title="Delete Role"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {(view === 'create' || view === 'edit') && (
-        <div className="space-y-6">
-          <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-            <div className="bg-muted/30 px-6 py-4 border-b border-border flex items-center">
-              <ShieldCheck className="h-5 w-5 mr-2 text-primary" />
-              <h2 className="font-semibold text-lg">{view === 'create' ? 'Create New Role' : `Edit Role: ${selectedRole?.name}`}</h2>
-            </div>
-            <div className="p-6 space-y-6">
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Role Name</label>
-                  <input 
-                    type="text" 
-                    value={roleName}
-                    onChange={e => setRoleName(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md" 
-                    placeholder="e.g., Payroll Assistant"
-                    disabled={selectedRole?.isSystem}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Description</label>
-                  <input 
-                    type="text" 
-                    value={roleDescription}
-                    onChange={e => setRoleDescription(e.target.value)}
-                    className="w-full px-3 py-2 border rounded-md" 
-                    placeholder="Brief description of this role's purpose"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <h3 className="text-md font-semibold mb-2">Module Permissions</h3>
-                <p className="text-xs text-muted-foreground mb-3 sm:hidden">Swipe sideways to view all permissions</p>
-                <div className="border border-border rounded-xl overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-                  <table className="w-full text-sm text-left min-w-[500px]">
-                    <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
-                      <tr>
-                        <th className="px-4 py-3 font-semibold">Module</th>
-                        <th className="px-4 py-3 font-semibold text-center">Read / View</th>
-                        <th className="px-4 py-3 font-semibold text-center">Create / Edit</th>
-                        <th className="px-4 py-3 font-semibold text-center">Delete</th>
-                        <th className="px-4 py-3 font-semibold text-center">Approve</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {MODULES.map(module => (
-                        <tr key={module.id} className="hover:bg-muted/10">
-                          <td className="px-4 py-3 font-medium text-foreground">{module.label}</td>
-                          {['read', 'write', 'delete', 'approve'].map(perm => {
-                            const isSuperAdmin = selectedRole?.isSystem && selectedRole?.name === 'Super Admin';
-                            const isChecked = isSuperAdmin || (permissions[module.id] || []).includes(perm);
-                            
-                            return (
-                              <td key={perm} className="px-4 py-3 text-center">
-                                <input 
-                                  type="checkbox" 
-                                  className="h-4 w-4 rounded text-primary focus:ring-primary cursor-pointer disabled:opacity-50"
-                                  checked={isChecked}
-                                  onChange={() => togglePermission(module.id, perm)}
-                                  disabled={isSuperAdmin}
-                                />
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-            </div>
-            
-            <div className="bg-muted/30 px-6 py-4 border-t border-border flex justify-end space-x-3">
-              <button 
-                onClick={() => setView('list')}
-                className="px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted transition-colors font-medium"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={saveRole}
-                className="flex items-center px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                {view === 'create' ? 'Create Role' : 'Save Changes'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {view === 'assign' && selectedRole && (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="bg-muted/30 px-6 py-4 border-b border-border flex items-center justify-between">
-            <div className="flex items-center">
-              <UserPlus className="h-5 w-5 mr-2 text-primary" />
-              <h2 className="font-semibold text-lg">Assign Role: {selectedRole.name}</h2>
-            </div>
-            <button onClick={() => setView('list')} className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-          <div className="p-6">
-            <p className="text-sm text-muted-foreground mb-6">
-              Search and select employees to assign them the <strong>{selectedRole.name}</strong> role. This will override their current role.
-            </p>
-
-            <div className="space-y-4 max-w-md">
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Select Employee</label>
-                <select 
-                  className="w-full px-3 py-2 border rounded-md bg-background text-foreground"
-                  value={selectedUserId}
-                  onChange={e => setSelectedUserId(e.target.value)}
-                >
-                  <option value="">-- Select Employee --</option>
-                  {employees.map(emp => (
-                    <option key={emp.id} value={emp.userId}>
-                      {emp.empCode} | {emp.firstName} {emp.lastName} 
-                    </option>
                   ))}
-                </select>
-              </div>
-              <button 
-                className="w-full flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium shadow-sm disabled:opacity-50"
-                onClick={assignRoleToUser}
-                disabled={!selectedUserId}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Assign User to Role
-              </button>
-            </div>
-          </div>
-        </div>
+                </tr>
+              ))}
+            </Table>
+            {isSuperAdmin
+              ? <p className="mt-5 text-sm text-muted-foreground">This role can always do everything.</p>
+              : (
+                <div className="mt-5 flex gap-3">
+                  <Button onClick={saveRole}>{view === 'create' ? 'Add role' : 'Save role'}</Button>
+                  <Button variant="ghost" onClick={() => (view === 'create' ? setView('list') : selectedRole && handleEditRole(selectedRole))}>Cancel</Button>
+                </div>
+              )}
+          </Panel>
+        </Split>
       )}
 
-      {/* Custom Confirm Delete Modal */}
-      {roleToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-card w-full max-w-md rounded-xl shadow-lg border border-border p-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center space-x-3 text-destructive mb-4">
-              <div className="bg-destructive/10 p-2 rounded-full">
-                <AlertTriangle className="h-6 w-6" />
-              </div>
-              <h2 className="text-xl font-bold text-foreground">Confirm Deletion</h2>
-            </div>
-            <p className="text-muted-foreground mb-6">
-              Are you sure you want to delete this role? This action cannot be undone and users currently assigned to this role might lose their permissions.
-            </p>
-            <div className="flex justify-end space-x-3">
-              <button 
-                onClick={() => setRoleToDelete(null)}
-                className="px-4 py-2 border border-border rounded-lg text-foreground hover:bg-muted font-medium transition-colors"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={confirmDeleteRole}
-                className="px-4 py-2 bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90 font-medium transition-colors"
-              >
-                Delete Role
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Dialog
+        open={!!roleToDelete}
+        onClose={() => setRoleToDelete(null)}
+        title="Delete this role?"
+        footer={<><Button variant="outline" onClick={() => setRoleToDelete(null)}>Keep it</Button><Button variant="destructive" onClick={confirmDeleteRole}>Delete role</Button></>}
+      >
+        <p className="text-sm text-muted-foreground">You cannot undo this. People who have this role lose what it lets them do.</p>
+      </Dialog>
     </div>
   );
 }

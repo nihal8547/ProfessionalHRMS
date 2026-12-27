@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { X } from 'lucide-react';
 import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
 import { format, addDays, parseISO } from 'date-fns';
+import { Button, Dialog, Field, inputClass } from '@/components/ui';
 
 interface Employee {
   id: string;
@@ -91,8 +91,8 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
     
     if (!editData && (selectedEmployees.length === 0 || !assignStartDate || !assignEndDate)) {
       toast({
-        title: 'Validation Warning',
-        description: 'Please select at least one employee and specify an assignment date range.',
+        title: 'Almost there',
+        description: 'Choose at least one person, a first day and a last day.',
         type: 'info'
       });
       return;
@@ -113,7 +113,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
 
       if (editData) {
         await api.put(`/shifts/${editData.id}`, payload);
-        toast({ title: 'Success', description: 'Shift updated successfully', type: 'success' });
+        toast({ title: 'Shift saved', description: 'The roster uses the new times.', type: 'success' });
       } else {
         const { data: newShift } = await api.post('/shifts', payload);
 
@@ -137,7 +137,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
         if (assignments.length > 0) {
           await api.post('/schedules/bulk-assign', { assignments });
         }
-        toast({ title: 'Success', description: 'Shift created and assigned successfully', type: 'success' });
+        toast({ title: 'Shift saved', description: 'It is on the roster now.', type: 'success' });
       }
 
       onSuccess();
@@ -145,8 +145,8 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
     } catch (error: any) {
       console.error('Error saving shift:', error);
       toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to save shift.',
+        title: 'Not saved',
+        description: error.response?.data?.message || 'Please try again.',
         type: 'error'
       });
     } finally {
@@ -155,56 +155,47 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className={`bg-card w-full ${editData ? 'max-w-lg' : 'max-w-4xl'} rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden`}>
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">{editData ? 'Edit Shift Profile' : 'Create & Assign Shift'}</h2>
-          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog wide={!editData}
+      onClose={onClose}
+      title={editData ? 'Edit shift' : 'New shift'}
+      footer={
+            <>
+              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="submit" form="shift-form" isLoading={isSaving}>{editData ? 'Save changes' : 'Save and assign'}</Button>
+            </>
+          }
+    >
+        
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 flex flex-col md:flex-row gap-4 sm:gap-6 flex-1">
+        <form id="shift-form" onSubmit={handleSubmit} className="flex flex-col md:flex-row gap-4 sm:gap-6">
           
           {/* LEFT COLUMN: Shift Configuration */}
           <div className="flex-1 space-y-4">
-            <h3 className="font-semibold text-foreground border-b pb-2">Shift Details (Required)</h3>
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Shift Name</label>
-              <input
+            <h3 className="text-lg font-medium">The shift</h3>
+            <Field label="Name"><input
                 type="text"
                 name="name"
                 required
                 value={formData.name}
                 onChange={handleChange}
-                placeholder="e.g., Morning Shift"
-                className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
-              />
-            </div>
+                placeholder="Morning" className={inputClass}
+              /></Field>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">Start Time</label>
-                <input
+              <Field label="Starts"><input
                   type="time"
                   name="startTime"
                   required
                   value={formData.startTime}
-                  onChange={handleChange}
-                  className="w-full border rounded-xl p-2.5 min-h-[44px] text-base sm:text-sm bg-background text-foreground"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">End Time</label>
-                <input
+                  onChange={handleChange} className={inputClass}
+                /></Field>
+              <Field label="Ends"><input
                   type="time"
                   name="endTime"
                   required
                   value={formData.endTime}
-                  onChange={handleChange}
-                  className="w-full border rounded-xl p-2.5 min-h-[44px] text-base sm:text-sm bg-background text-foreground"
-                />
-              </div>
+                  onChange={handleChange} className={inputClass}
+                /></Field>
             </div>
 
             <div className="flex items-center space-x-2 py-2">
@@ -216,47 +207,35 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                 onChange={handleChange}
                 className="rounded text-primary focus:ring-primary h-4 w-4"
               />
-              <label htmlFor="isSplitShift" className="text-sm font-medium">This is a Split Shift</label>
+              <label htmlFor="isSplitShift" className="text-sm font-medium">Split shift, with a long break in the middle</label>
             </div>
 
             {formData.isSplitShift && (
               <div className="grid grid-cols-2 gap-4 bg-muted/50 p-3 rounded-lg border border-border">
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">2nd Start Time</label>
-                  <input
+                <Field label="Starts again"><input
                     type="time"
                     name="splitStartTime"
                     required={formData.isSplitShift}
                     value={formData.splitStartTime}
-                    onChange={handleChange}
-                    className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">2nd End Time</label>
-                  <input
+                    onChange={handleChange} className={inputClass}
+                  /></Field>
+                <Field label="Ends"><input
                     type="time"
                     name="splitEndTime"
                     required={formData.isSplitShift}
                     value={formData.splitEndTime}
-                    onChange={handleChange}
-                    className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
-                  />
-                </div>
+                    onChange={handleChange} className={inputClass}
+                  /></Field>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-4 mt-2">
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">Color Code</label>
-                <input
+              <Field label="Colour on the roster"><input
                   type="color"
                   name="colorCode"
                   value={formData.colorCode}
-                  onChange={handleChange}
-                  className="w-full h-10 p-1 border rounded-lg cursor-pointer bg-background"
-                />
-              </div>
+                  onChange={handleChange} className={inputClass}
+                /></Field>
             </div>
 
             <div className="flex flex-col space-y-2 py-2">
@@ -269,7 +248,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                   onChange={handleChange}
                   className="rounded text-primary focus:ring-primary h-4 w-4"
                 />
-                <label htmlFor="isRamadan" className="text-sm">Ramadan Shift (Max 36 hrs/week)</label>
+                <label htmlFor="isRamadan" className="text-sm">Ramadan shift, 36 hours a week at most</label>
               </div>
               <div className="flex items-center space-x-2">
                 <input
@@ -280,7 +259,7 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                   onChange={handleChange}
                   className="rounded text-primary focus:ring-primary h-4 w-4"
                 />
-                <label htmlFor="isOutdoor" className="text-sm">Outdoor Shift (Summer Restrictions Apply)</label>
+                <label htmlFor="isOutdoor" className="text-sm">Outdoor work, summer rules apply</label>
               </div>
             </div>
           </div>
@@ -288,34 +267,26 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
           {/* RIGHT COLUMN: Assignment Configuration */}
           {!editData && (
             <div className="flex-1 space-y-4 border-t md:border-t-0 md:border-l border-border pt-6 md:pt-0 md:pl-6">
-              <h3 className="font-semibold text-foreground border-b pb-2">User & Date Selection (Required)</h3>
+              <h3 className="text-lg font-medium">Who works it, and when</h3>
 
             <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">From Date</label>
-                  <input
+                <Field label="First day"><input
                     type="date"
                     required
                     value={assignStartDate}
-                    onChange={(e) => setAssignStartDate(e.target.value)}
-                    className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">To Date</label>
-                  <input
+                    onChange={(e) => setAssignStartDate(e.target.value)} className={inputClass}
+                  /></Field>
+                <Field label="Last day"><input
                     type="date"
                     required
                     value={assignEndDate}
-                    onChange={(e) => setAssignEndDate(e.target.value)}
-                    className="w-full border rounded-lg p-2 text-sm bg-background text-foreground"
-                  />
-                </div>
+                    onChange={(e) => setAssignEndDate(e.target.value)} className={inputClass}
+                  /></Field>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Select Employees</label>
+                <label className="block text-sm font-medium text-foreground mb-2">People</label>
                 <div className="border border-border rounded-lg max-h-[350px] overflow-y-auto p-2 space-y-1 bg-muted/10">
                   {employees.length === 0 ? (
                     <div className="text-sm text-muted-foreground p-2">No employees available</div>
@@ -338,14 +309,14 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
                 </div>
                 <div className="text-xs text-muted-foreground mt-2 flex justify-between">
                   <span className={selectedEmployees.length === 0 ? "text-destructive font-medium" : ""}>
-                    {selectedEmployees.length} selected (at least 1 required)
+                    {selectedEmployees.length} chosen. Choose at least one.
                   </span>
                   <button 
                     type="button" 
                     onClick={() => setSelectedEmployees(employees.map(e => e.id))}
                     className="text-primary hover:underline"
                   >
-                    Select All
+                    Choose everyone
                   </button>
                 </div>
               </div>
@@ -353,23 +324,6 @@ export default function CreateShiftModal({ isOpen, onClose, onSuccess, employees
           </div>
           )}
         </form>
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-border bg-muted/30 flex items-center justify-end gap-2.5">
-          <button 
-            type="button" 
-            onClick={onClose} 
-            className="px-4 py-2.5 min-h-[44px] border rounded-xl text-xs sm:text-sm font-semibold hover:bg-muted"
-          >
-            Cancel
-          </button>
-          <button 
-            onClick={handleSubmit} 
-            disabled={isSaving} 
-            className="px-6 py-2.5 min-h-[44px] bg-primary text-primary-foreground rounded-xl text-xs sm:text-sm font-semibold hover:bg-primary/90 disabled:opacity-70 shadow-sm"
-          >
-            {isSaving ? 'Saving...' : editData ? 'Save Changes' : 'Create & Assign'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

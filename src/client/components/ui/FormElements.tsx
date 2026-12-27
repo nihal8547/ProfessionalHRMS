@@ -6,7 +6,7 @@ import { cn } from './Button';
 // Label & Error Helper
 // --------------------------------------------------------
 export const Label = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <label className={cn('block text-[13px] font-medium text-foreground mb-1.5', className)}>
+  <label className={cn('block text-sm font-medium text-foreground mb-1.5', className)}>
     {children}
   </label>
 );
@@ -37,9 +37,9 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           ref={ref}
           className={cn(
-            'flex h-9 w-full rounded-lg border border-border bg-card px-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange disabled:cursor-not-allowed disabled:opacity-60 transition-colors',
+            'flex h-12 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-60 transition-colors',
             prefixAddon && 'pl-12',
-            error && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20',
+            error && 'border-rose-400',
             className
           )}
           {...props}
@@ -65,7 +65,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           type="text"
           className={cn(
-            'flex h-9 w-full rounded-lg border border-border bg-muted/40 pl-9 pr-3 py-2 text-[13px] text-foreground placeholder:text-muted-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange transition-colors',
+            'flex h-12 w-full rounded-lg border border-input bg-card pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted-foreground transition-colors',
             className
           )}
           {...props}
@@ -90,8 +90,8 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           className={cn(
-            'appearance-none flex h-9 w-full rounded-xl border border-border bg-card pl-3 pr-8 py-2 text-[13px] text-foreground focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange disabled:cursor-not-allowed disabled:opacity-60 transition-colors cursor-pointer',
-            error && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+            'appearance-none flex h-12 w-full rounded-lg border border-input bg-card pl-3.5 pr-9 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-60 transition-colors cursor-pointer',
+            error && 'border-rose-400'
           )}
           {...props}
         >

@@ -1,18 +1,20 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image, SafeAreaView } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import { useNavigation } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../lib/api';
-import { COLORS, SHADOWS } from '../theme/colors';
-import { CompanyHeader } from '../components/CompanyHeader';
-import { FadeInSlide } from '../components/Motion';
+import { COLORS } from '../theme/colors';
+import { fullDate } from '../lib/format';
+import { Avatar, Row, Sadu, Screen } from '../components/ui';
 
 export const DigitalIdScreen: React.FC = () => {
   const { user, company } = useAuth();
+  const navigation = useNavigation();
   const emp = user?.employee;
   const logoUri = resolveMediaUrl(company?.logoUrl);
-  const avatarUri = resolveMediaUrl(emp?.profileImageUrl);
-  const fullName = emp ? `${emp.firstName} ${emp.lastName}` : user?.name || user?.email || 'Employee';
+  const fullName = emp ? `${emp.firstName} ${emp.lastName}` : user?.name || user?.email || '';
 
   const qrValue = JSON.stringify({
     empCode: emp?.empCode || user?.id,
@@ -21,136 +23,55 @@ export const DigitalIdScreen: React.FC = () => {
     name: fullName,
   });
 
+  const facts: [string, string][] = [];
+  if (emp?.empCode) facts.push(['Code', emp.empCode]);
+  if (emp?.qidNumber) facts.push(['Qatar ID', emp.qidNumber]);
+  if (emp?.joinDate) facts.push(['Joined', fullDate(emp.joinDate)]);
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <CompanyHeader subtitle="Digital Corporate ID" />
-
-      <View style={styles.center}>
-        <FadeInSlide delay={60} distance={22}>
-          <View style={[styles.idCard, SHADOWS.elevated]}>
-            <View style={styles.orangeStrip} />
-            <View style={styles.topBand}>
-              {logoUri ? (
-                <Image source={{ uri: logoUri }} style={styles.companyLogo} resizeMode="contain" />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={styles.companyTitle} numberOfLines={1}>
-                  {company?.nameEn || 'Corporate Workspace'}
-                </Text>
-                {company?.nameAr ? (
-                  <Text style={styles.companyAr} numberOfLines={1}>
-                    {company.nameAr}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-
-            <View style={styles.profileSection}>
-              {avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={styles.avatar} />
-              ) : (
-                <View style={styles.avatarFallback}>
-                  <Text style={styles.avatarText}>{fullName[0]?.toUpperCase() || 'E'}</Text>
-                </View>
-              )}
-              <Text style={styles.name}>{fullName}</Text>
-              <Text style={styles.designation}>{emp?.designation || user?.role?.replace(/_/g, ' ')}</Text>
-              <Text style={styles.dept}>{emp?.department || 'General'}</Text>
-            </View>
-
-            <View style={styles.metaGrid}>
-              <View style={styles.metaBox}>
-                <Text style={styles.metaLabel}>EMP CODE</Text>
-                <Text style={styles.metaValue}>{emp?.empCode || 'ADMIN'}</Text>
-              </View>
-              <View style={styles.metaBox}>
-                <Text style={styles.metaLabel}>QID NUMBER</Text>
-                <Text style={styles.metaValue}>{emp?.qidNumber || 'N/A'}</Text>
-              </View>
-            </View>
-
-            <View style={styles.qrWrap}>
-              <View style={styles.qrBox}>
-                <QRCode value={qrValue} size={130} backgroundColor="#FFFFFF" color="#111111" />
-              </View>
-              <Text style={styles.qrHint}>Scan to verify employee identity</Text>
-            </View>
+    <Screen
+      title="ID card"
+      left={
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => navigation.goBack()} style={styles.back}>
+          <Ionicons name="chevron-back" size={26} color={COLORS.primary} />
+        </Pressable>
+      }
+    >
+      <View style={styles.card}>
+        <View style={styles.band}>
+          {logoUri ? <Image source={{ uri: logoUri }} style={styles.logo} resizeMode="contain" /> : null}
+          <Text style={styles.company}>{company?.nameEn || 'Alfa HRMS'}</Text>
+          {company?.nameAr ? <Text style={[styles.company, styles.arabic]}>{company.nameAr}</Text> : null}
+        </View>
+        <Sadu height={12} />
+        <View style={styles.body}>
+          <Avatar name={fullName} uri={resolveMediaUrl(emp?.profileImageUrl)} size={112} />
+          <Text style={styles.name}>{fullName}</Text>
+          <Text style={styles.job}>{[emp?.designation || user?.role?.replace(/_/g, ' '), emp?.department].filter(Boolean).join(', ')}</Text>
+          <View style={styles.qr}>
+            <QRCode value={qrValue} size={150} backgroundColor="#FFFFFF" color={COLORS.deep} />
           </View>
-        </FadeInSlide>
+          <View style={styles.facts}>
+            {facts.map(([label, value], i) => <Row key={label} label={label} value={value} last={i === facts.length - 1} />)}
+          </View>
+        </View>
       </View>
-    </SafeAreaView>
+      <Text style={styles.hint}>The guard scans the code to check it is you.</Text>
+    </Screen>
   );
 };
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  center: { flex: 1, padding: 20, justifyContent: 'center' },
-  idCard: {
-    backgroundColor: COLORS.card,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    overflow: 'hidden',
-  },
-  orangeStrip: {
-    height: 5,
-    backgroundColor: COLORS.orange,
-  },
-  topBand: {
-    backgroundColor: COLORS.primaryDark,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  companyLogo: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#FFFFFF',
-  },
-  companyTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  companyAr: { color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 },
-  profileSection: { alignItems: 'center', paddingTop: 22, paddingHorizontal: 16 },
-  avatar: { width: 80, height: 80, borderRadius: 40, borderWidth: 3, borderColor: COLORS.orange },
-  avatarFallback: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.orangeSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: COLORS.orange,
-  },
-  avatarText: { fontSize: 30, fontWeight: '800', color: COLORS.orange },
-  name: { fontSize: 20, fontWeight: '800', color: COLORS.text, marginTop: 10 },
-  designation: { fontSize: 13, fontWeight: '700', color: COLORS.orange, marginTop: 2 },
-  dept: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  metaGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 18,
-    marginTop: 16,
-  },
-  metaBox: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    borderRadius: 14,
-    padding: 11,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  metaLabel: { fontSize: 10, fontWeight: '700', color: COLORS.textMuted, letterSpacing: 0.5 },
-  metaValue: { fontSize: 13, fontWeight: '700', color: COLORS.text, marginTop: 3 },
-  qrWrap: { alignItems: 'center', paddingVertical: 20, gap: 10 },
-  qrBox: {
-    padding: 12,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  qrHint: { fontSize: 11, color: COLORS.textMuted, fontWeight: '500' },
+  back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: COLORS.card, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border },
+  band: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: COLORS.deep, padding: 18 },
+  logo: { width: 38, height: 38, borderRadius: 8, backgroundColor: '#FFFFFF' },
+  company: { flex: 1, color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  arabic: { textAlign: 'right', writingDirection: 'rtl' },
+  body: { alignItems: 'center', padding: 22 },
+  name: { fontSize: 23, fontWeight: '600', color: COLORS.text, marginTop: 14, textAlign: 'center' },
+  job: { fontSize: 16, color: COLORS.textMuted, marginTop: 2, textAlign: 'center' },
+  qr: { marginVertical: 20 },
+  facts: { alignSelf: 'stretch' },
+  hint: { textAlign: 'center', fontSize: 15, color: COLORS.textMuted },
 });

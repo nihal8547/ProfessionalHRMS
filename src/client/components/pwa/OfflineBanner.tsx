@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { WifiOff, CheckCircle2 } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { WifiOff } from 'lucide-react';
 
 export default function OfflineBanner() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
@@ -20,9 +20,9 @@ export default function OfflineBanner() {
   if (!isOffline) return null;
 
   return (
-    <div className="bg-amber-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 sticky top-0 z-50 shadow-md">
-      <WifiOff className="h-4 w-4 animate-pulse shrink-0" />
-      <span>You are currently offline. Cached corporate records and Digital ID are available.</span>
+    <div role="status" className="sticky top-0 z-50 flex items-center justify-center gap-2.5 bg-wait px-4 py-2.5 text-sm font-medium text-wait-foreground print:hidden">
+      <WifiOff className="h-4 w-4 shrink-0" />
+      You are offline. You can still see what you opened before.
     </div>
   );
 }

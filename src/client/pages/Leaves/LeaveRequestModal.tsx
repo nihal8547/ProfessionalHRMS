@@ -3,12 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, Send, Calendar, AlertCircle, Upload } from 'lucide-react';
-import { differenceInDays } from 'date-fns';
+import { Upload } from 'lucide-react';
+import { differenceInDays, format } from 'date-fns';
 import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
 import { useAuth } from '@/context/AuthContext';
 import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { Button, Choices, Dialog, Field, KeyValues, Note, inputClass } from '@/components/ui';
 
 const leaveSchema = z.object({
   employeeId: z.string().optional(),
@@ -38,7 +39,7 @@ interface Props {
 
 export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWage = 150, initialData }: Props) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'HR_MANAGER';
+  const isAdmin = ['SUPER_ADMIN', 'Super Admin', 'HR_MANAGER', 'HR Manager'].includes(user?.role || '');
   
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingEmployees, setIsLoadingEmployees] = useState(false);
@@ -51,7 +52,7 @@ export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWag
   const [endHalfDay, setEndHalfDay] = useState(false);
   const [endHalfSession, setEndHalfSession] = useState<'FIRST_HALF' | 'SECOND_HALF'>('SECOND_HALF');
 
-  const { register, handleSubmit, watch, reset, control, formState: { errors } } = useForm<LeaveFormValues>({
+  const { register, handleSubmit, watch, reset, setValue, control, formState: { errors } } = useForm<LeaveFormValues>({
     resolver: zodResolver(leaveSchema),
     defaultValues: {
       leaveType: 'ANNUAL'
@@ -197,10 +198,10 @@ export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWag
 
       if (initialData?.id) {
         await api.put(`/leaves/${initialData.id}`, payload);
-        toast({ title: 'Success', description: 'Leave request updated successfully', type: 'success' });
+        toast({ title: 'Leave saved', description: 'The request is updated.', type: 'success' });
       } else {
         await api.post('/leaves/apply', payload);
-        toast({ title: 'Success', description: 'Leave request submitted successfully', type: 'success' });
+        toast({ title: 'Request sent', description: 'You get an answer in your notifications.', type: 'success' });
       }
       onSuccess();
       onClose();
@@ -209,8 +210,8 @@ export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWag
     } catch (error: any) {
       console.error('Failed to apply/update leave', error);
       toast({
-        title: 'Error',
-        description: error.response?.data?.message || 'Failed to submit leave request.',
+        title: 'Not sent',
+        description: error.response?.data?.message || 'Please try again.',
         type: 'error'
       });
     } finally {
@@ -220,284 +221,120 @@ export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWag
 
   if (!isOpen) return null;
 
+  const single = startDate && startDate === endDate;
+  const sessions = (value: string, onChange: (v: any) => void, label: string) => (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass + ' mt-2'}>
+      <option value="FIRST_HALF">Morning</option>
+      <option value="SECOND_HALF">Afternoon</option>
+    </select>
+  );
+  const check = 'flex min-h-[44px] cursor-pointer items-center gap-3 text-sm';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-card w-full max-w-xl rounded-t-2xl sm:rounded-2xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border shrink-0">
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground flex items-center">
-            <Calendar className="h-5 w-5 mr-2 text-primary" />
-            {initialData ? 'Edit Leave Request' : 'Apply For Leave'}
-          </h2>
-          <button onClick={onClose} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="h-5 w-5" />
-          </button>
+    <Dialog
+      onClose={onClose}
+      title={initialData ? 'Edit leave' : isAdmin ? 'Book leave for someone' : 'Ask for leave'}
+      description="We count the days and check the balance for you."
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button form="leave-form" type="submit" isLoading={isSubmitting}>{initialData ? 'Save changes' : 'Send request'}</Button>
+        </>
+      }
+    >
+      <form id="leave-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        {isAdmin && (
+          <div>
+            <span className="mb-1.5 block text-sm font-medium">Who?</span>
+            <SearchableSelect
+              name="employeeId"
+              control={control}
+              options={employees.map(e => ({ value: e.id, label: `${e.firstName} ${e.lastName} (${e.empCode})` }))}
+              placeholder="Choose a person"
+              isLoading={isLoadingEmployees}
+            />
+            {errors.employeeId && <p role="alert" className="mt-1.5 text-xs text-bad-foreground">{errors.employeeId.message}</p>}
+          </div>
+        )}
+
+        <div>
+          <span className="mb-1.5 block text-sm font-medium">What kind of leave?</span>
+          <Choices
+            label="Kind of leave"
+            value={leaveType}
+            onChange={(v) => setValue('leaveType', v, { shouldDirty: true })}
+            options={[
+              { value: 'ANNUAL', label: 'Annual' },
+              { value: 'SICK', label: 'Sick' },
+              { value: 'MATERNITY', label: 'Maternity' },
+              { value: 'HAJJ', label: 'Hajj' },
+              { value: 'UNPAID', label: 'Unpaid' },
+              { value: 'ABSENCE', label: 'Absence' },
+            ]}
+          />
         </div>
 
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
-          <form id="leave-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4 sm:space-y-6">
-            
-            {isAdmin && (
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1">Select Employee *</label>
-                <SearchableSelect
-                  name="employeeId"
-                  control={control}
-                  options={employees.map(e => ({ value: e.id, label: `${e.firstName} ${e.lastName} (${e.empCode})` }))}
-                  placeholder="Search employee..."
-                  isLoading={isLoadingEmployees}
-                />
-                {errors.employeeId && <p className="text-destructive text-xs mt-1">{errors.employeeId.message}</p>}
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Leave Type</label>
-              <select {...register('leaveType')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary">
-                <option value="ANNUAL">Annual Leave</option>
-                <option value="SICK">Sick Leave</option>
-                <option value="MATERNITY">Maternity Leave</option>
-                <option value="HAJJ">Hajj Leave</option>
-                <option value="UNPAID">Unpaid Leave</option>
-                <option value="ABSENCE">Absence (Unexcused)</option>
-              </select>
-              {errors.leaveType && <p className="text-xs text-destructive">{errors.leaveType.message}</p>}
-            </div>
-
-            {leaveType === 'SICK' && (
-              <div className="space-y-2 p-4 bg-red-50/50 dark:bg-red-950/20 border border-red-100 rounded-lg animate-in fade-in slide-in-from-top-1">
-                <label className="text-sm font-medium text-red-900 dark:text-red-300 flex items-center">
-                  <Upload className="w-4 h-4 mr-2" />
-                  Medical Certificate (Required)
-                </label>
-                <input 
-                  type="file" 
-                  accept="image/*,.pdf" 
-                  onChange={handleFileUpload} 
-                  required={!initialData}
-                  className="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-red-100 file:text-red-700 hover:file:bg-red-200" 
-                />
-                <p className="text-xs text-red-700/80 dark:text-red-400/80">Please upload a clear picture or PDF of the official medical certificate.</p>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Start Date (From / Due Date)</label>
-                  <input type="date" {...register('startDate')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background" />
-                  {errors.startDate && <p className="text-xs text-destructive">{errors.startDate.message}</p>}
-                </div>
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">End Date (To Date)</label>
-                  <input type="date" {...register('endDate')} className="w-full px-3.5 py-2.5 min-h-[44px] text-base sm:text-sm border rounded-xl bg-background" />
-                  {errors.endDate && <p className="text-xs text-destructive">{errors.endDate.message}</p>}
-                </div>
-              </div>
-
-              {/* Half-Day Options for Start & End Dates */}
-              {startDate && endDate && (
-                <div className="bg-muted/40 p-3 rounded-lg border border-border space-y-2">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
-                    <span>Half-Day Options</span>
-                    {selectedDaysCount !== null && (
-                      <span className="font-mono text-primary font-bold lowercase">
-                        {selectedDaysCount} {selectedDaysCount === 0.5 ? 'day (half day)' : selectedDaysCount === 1 ? 'day' : 'days'}
-                      </span>
-                    )}
-                  </div>
-
-                  {startDate === endDate ? (
-                    <div>
-                      <label className="flex items-center space-x-2 text-xs font-medium cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={startHalfDay || endHalfDay}
-                          onChange={(e) => {
-                            setStartHalfDay(e.target.checked);
-                            setEndHalfDay(e.target.checked);
-                          }}
-                          className="rounded border-input text-primary focus:ring-primary h-4 w-4"
-                        />
-                        <span>Single Day: Apply as Half Day (0.5 Day)</span>
-                      </label>
-                      {(startHalfDay || endHalfDay) && (
-                        <div className="mt-2 pl-6 flex gap-4 text-xs">
-                          <label className="flex items-center gap-1.5 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="singleHalfSession"
-                              checked={startHalfSession === 'FIRST_HALF'}
-                              onChange={() => {
-                                setStartHalfSession('FIRST_HALF');
-                                setEndHalfSession('FIRST_HALF');
-                              }}
-                            />
-                            First Half / Morning
-                          </label>
-                          <label className="flex items-center gap-1.5 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="singleHalfSession"
-                              checked={startHalfSession === 'SECOND_HALF'}
-                              onChange={() => {
-                                setStartHalfSession('SECOND_HALF');
-                                setEndHalfSession('SECOND_HALF');
-                              }}
-                            />
-                            Second Half / Afternoon
-                          </label>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="p-2 bg-background/80 rounded border border-border">
-                        <label className="flex items-center space-x-2 text-xs font-medium cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={startHalfDay}
-                            onChange={(e) => setStartHalfDay(e.target.checked)}
-                            className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
-                          />
-                          <span>Start Date Half Day (-0.5d)</span>
-                        </label>
-                        {startHalfDay && (
-                          <select
-                            value={startHalfSession}
-                            onChange={(e: any) => setStartHalfSession(e.target.value)}
-                            className="mt-1.5 w-full text-xs px-2 py-1 border rounded bg-background"
-                          >
-                            <option value="SECOND_HALF">Second Half / Afternoon</option>
-                            <option value="FIRST_HALF">First Half / Morning</option>
-                          </select>
-                        )}
-                      </div>
-
-                      <div className="p-2 bg-background/80 rounded border border-border">
-                        <label className="flex items-center space-x-2 text-xs font-medium cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={endHalfDay}
-                            onChange={(e) => setEndHalfDay(e.target.checked)}
-                            className="rounded border-input text-primary focus:ring-primary h-3.5 w-3.5"
-                          />
-                          <span>End Date Half Day (-0.5d)</span>
-                        </label>
-                        {endHalfDay && (
-                          <select
-                            value={endHalfSession}
-                            onChange={(e: any) => setEndHalfSession(e.target.value)}
-                            className="mt-1.5 w-full text-xs px-2 py-1 border rounded bg-background"
-                          >
-                            <option value="FIRST_HALF">First Half / Morning</option>
-                            <option value="SECOND_HALF">Second Half / Afternoon</option>
-                          </select>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {selectedDaysCount !== null && selectedDaysCount > 0 && leaveType !== 'SICK' && (
-              <div className="bg-primary/5 border border-primary/20 text-primary p-3 rounded-lg flex items-center justify-between shadow-sm animate-in fade-in zoom-in-95 duration-200">
-                <span className="text-sm font-medium flex items-center">
-                  <Calendar className="w-4 h-4 mr-2" />
-                  Total Leave Duration
-                </span>
-                <span className="font-bold text-lg font-mono">
-                  {selectedDaysCount} {selectedDaysCount === 0.5 ? 'Day (Half Day)' : selectedDaysCount === 1 ? 'Day' : 'Days'}
-                </span>
-              </div>
-            )}
-
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Reason / Remarks</label>
-              <textarea {...register('reason')} rows={3} className="w-full px-3.5 py-2.5 text-base sm:text-sm border rounded-xl resize-none bg-background" placeholder="Provide additional details..." />
-              {errors.reason && <p className="text-xs text-destructive">{errors.reason.message}</p>}
-            </div>
-
-            {/* Qatar Sick Leave Slab Visualizer */}
-            {leaveType === 'SICK' && sickLeaveCalculation && sickLeaveCalculation.totalDays > 0 && (
-              <div className="bg-muted/50 p-4 rounded-xl border border-border">
-                <h4 className="text-sm font-semibold flex items-center mb-3">
-                  <AlertCircle className="h-4 w-4 mr-1.5 text-primary" />
-                  Qatar Labor Law: Sick Leave Projection
-                </h4>
-                
-                <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden flex mb-3">
-                  {sickLeaveCalculation.days100 > 0 && (
-                    <div 
-                      style={{ width: `${(sickLeaveCalculation.days100 / sickLeaveCalculation.totalDays) * 100}%` }} 
-                      className="h-full bg-green-500 transition-all"
-                      title={`${sickLeaveCalculation.days100} days at 100% pay`}
-                    ></div>
-                  )}
-                  {sickLeaveCalculation.days50 > 0 && (
-                    <div 
-                      style={{ width: `${(sickLeaveCalculation.days50 / sickLeaveCalculation.totalDays) * 100}%` }} 
-                      className="h-full bg-yellow-400 transition-all"
-                      title={`${sickLeaveCalculation.days50} days at 50% pay`}
-                    ></div>
-                  )}
-                  {sickLeaveCalculation.days0 > 0 && (
-                    <div 
-                      style={{ width: `${(sickLeaveCalculation.days0 / sickLeaveCalculation.totalDays) * 100}%` }} 
-                      className="h-full bg-red-500 transition-all"
-                      title={`${sickLeaveCalculation.days0} days unpaid`}
-                    ></div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-xs text-center mb-4">
-                  <div>
-                    <span className="block font-bold text-green-600 dark:text-green-400">{sickLeaveCalculation.days100} Days</span>
-                    <span className="text-muted-foreground">100% Pay (Days 1-14)</span>
-                  </div>
-                  <div>
-                    <span className="block font-bold text-yellow-600 dark:text-yellow-400">{sickLeaveCalculation.days50} Days</span>
-                    <span className="text-muted-foreground">50% Pay (Days 15-42)</span>
-                  </div>
-                  <div>
-                    <span className="block font-bold text-red-600 dark:text-red-400">{sickLeaveCalculation.days0} Days</span>
-                    <span className="text-muted-foreground">0% Pay (Days 43+)</span>
-                  </div>
-                </div>
-
-                {sickLeaveCalculation.lopEstimate > 0 && (
-                  <div className="bg-destructive/10 text-destructive p-2.5 rounded-lg text-sm flex items-start border border-destructive/20">
-                    <AlertCircle className="h-4 w-4 mr-2 mt-0.5 shrink-0" />
-                    <div>
-                      <span className="font-semibold block">Salary Deduction Warning</span>
-                      This request exceeds 14 fully-paid sick days. Estimated deduction from upcoming payroll: 
-                      <strong className="ml-1 text-base">QAR {sickLeaveCalculation.lopEstimate.toFixed(2)}</strong>.
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </form>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="First day off" error={errors.startDate?.message}><input type="date" {...register('startDate')} className={inputClass} /></Field>
+          <Field label="Last day off" error={errors.endDate?.message}><input type="date" {...register('endDate')} className={inputClass} /></Field>
         </div>
 
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-border bg-muted/30 flex items-center justify-end gap-2.5 shrink-0">
-          <button 
-            type="button" 
-            onClick={onClose} 
-            className="px-4 py-2.5 min-h-[44px] border border-input rounded-xl hover:bg-muted transition-colors text-xs sm:text-sm font-semibold"
-          >
-            Cancel
-          </button>
-          <button 
-            form="leave-form"
-            type="submit" 
-            disabled={isSubmitting} 
-            className="flex items-center justify-center px-6 py-2.5 min-h-[44px] bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-50 text-xs sm:text-sm font-semibold shadow-sm"
-          >
-            {isSubmitting ? 'Saving...' : <><Send className="h-4 w-4 mr-2" /> {initialData ? 'Update Request' : 'Submit Request'}</>}
-          </button>
-        </div>
-      </div>
-    </div>
+        {startDate && endDate && (single ? (
+          <div className="!mt-2">
+            <label className={check}>
+              <input type="checkbox" className="h-5 w-5" checked={startHalfDay || endHalfDay} onChange={(e) => { setStartHalfDay(e.target.checked); setEndHalfDay(e.target.checked); }} />
+              Only half of the day
+            </label>
+            {(startHalfDay || endHalfDay) && sessions(startHalfSession, (v) => { setStartHalfSession(v); setEndHalfSession(v); }, 'Which half')}
+          </div>
+        ) : (
+          <div className="!mt-2 grid gap-x-5 sm:grid-cols-2">
+            <div>
+              <label className={check}><input type="checkbox" className="h-5 w-5" checked={startHalfDay} onChange={(e) => setStartHalfDay(e.target.checked)} />Only half of the first day</label>
+              {startHalfDay && sessions(startHalfSession, setStartHalfSession, 'Which half of the first day')}
+            </div>
+            <div>
+              <label className={check}><input type="checkbox" className="h-5 w-5" checked={endHalfDay} onChange={(e) => setEndHalfDay(e.target.checked)} />Only half of the last day</label>
+              {endHalfDay && sessions(endHalfSession, setEndHalfSession, 'Which half of the last day')}
+            </div>
+          </div>
+        ))}
+
+        {leaveType === 'SICK' && (
+          <label className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed border-input p-6 text-center hover:bg-muted focus-within:border-primary">
+            <Upload className="h-5 w-5 text-primary" />
+            <span className="font-medium">{attachmentBase64 ? 'Certificate added. Select to change it.' : 'Medical certificate'}</span>
+            <span className="text-sm text-muted-foreground">Needed for sick leave. A clear photo or a PDF.</span>
+            <input type="file" accept="image/*,.pdf" onChange={handleFileUpload} required={!initialData && !attachmentBase64} className="sr-only" />
+          </label>
+        )}
+
+        <Field label="Reason" error={errors.reason?.message}><textarea {...register('reason')} rows={3} className={inputClass} placeholder="Anything the approver should know" /></Field>
+
+        {selectedDaysCount !== null && selectedDaysCount > 0 && leaveType !== 'SICK' && (
+          <Note tone="ok"><strong className="font-medium">{selectedDaysCount} {selectedDaysCount === 1 ? 'day' : 'days'}</strong> of leave</Note>
+        )}
+
+        {leaveType === 'SICK' && sickLeaveCalculation && sickLeaveCalculation.totalDays > 0 && (
+          <div className="rounded-xl bg-muted p-5">
+            <h3 className="text-lg font-medium">{sickLeaveCalculation.totalDays} sick {sickLeaveCalculation.totalDays === 1 ? 'day' : 'days'}</h3>
+            <p className="mb-3 text-sm text-muted-foreground">How this is paid under Qatar labour law</p>
+            <div aria-hidden="true" className="mb-2 flex h-5 gap-0.5 overflow-hidden rounded-md">
+              {sickLeaveCalculation.days100 > 0 && <div className="bg-primary" style={{ flexGrow: sickLeaveCalculation.days100 }} />}
+              {sickLeaveCalculation.days50 > 0 && <div className="bg-ochre-400" style={{ flexGrow: sickLeaveCalculation.days50 }} />}
+              {sickLeaveCalculation.days0 > 0 && <div className="bg-plum-500" style={{ flexGrow: sickLeaveCalculation.days0 }} />}
+            </div>
+            <KeyValues items={[
+              ['Days 1 to 14', `${sickLeaveCalculation.days100} days, full pay`],
+              ['Days 15 to 42', `${sickLeaveCalculation.days50} days, half pay`],
+              ['After day 42', `${sickLeaveCalculation.days0} days, no pay`],
+            ]} />
+            {sickLeaveCalculation.lopEstimate > 0 && (
+              <div className="mt-3"><Note tone="wait">About {sickLeaveCalculation.lopEstimate.toFixed(2)} QAR comes off the next salary.</Note></div>
+            )}
+          </div>
+        )}
+      </form>
+    </Dialog>
   );
 }

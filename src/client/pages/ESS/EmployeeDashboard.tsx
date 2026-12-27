@@ -1,38 +1,63 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '@/lib/api';
-import { 
-  CalendarDays, Plane, Clock, CheckCircle2, CreditCard, 
-  MapPin, ShieldCheck, ChevronRight, FileText, Sparkles, User 
-} from 'lucide-react';
-import { StatusCard } from '@/components/ui/StatusCard';
+import { Link, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Link } from 'react-router-dom';
+import { Clock, CreditCard, FileText, User } from 'lucide-react';
+import api from '@/lib/api';
+import { toast } from '@/hooks/useToast';
+import { Button, EmptyState, LoadingState, PageHeader, Panel, Progress, Sadu, Table, money } from '@/components/ui';
 import { DigitalIdCardModal } from '@/components/corporate/DigitalIdCardModal';
+import PayslipModal from '@/components/payroll/PayslipModal';
+import { payslipMonth, toPayslipRecord } from './payslip';
+import { useMyAppraisals } from './useMyAppraisals';
+
+const QATAR = 'Asia/Qatar';
+
+const clockTime = (value: string | Date) =>
+  new Date(value).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: QATAR });
+
+const span = (minutes: number) => {
+  const total = Math.max(0, Math.round(minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
+
+const toMinutes = (time: string) => {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + (m || 0);
+};
+
+/** Minutes between two HH:MM times. Night shifts end the next day. */
+const between = (start?: string | null, end?: string | null) => {
+  if (!start || !end) return 0;
+  return (toMinutes(end) - toMinutes(start) + 1440) % 1440;
+};
+
+const shiftHours = (shift: any) =>
+  between(shift?.startTime, shift?.endTime) + between(shift?.splitStartTime, shift?.splitEndTime);
+
+const shiftText = (entry: any) => {
+  if (entry.isOffDay) return 'Rest day';
+  const shift = entry.shift;
+  if (!shift?.startTime || !shift?.endTime) return shift?.name || 'No shift';
+  const second = shift.splitStartTime && shift.splitEndTime ? `, ${shift.splitStartTime} to ${shift.splitEndTime}` : '';
+  return `${shift.startTime} to ${shift.endTime}${second}`;
+};
 
 export default function EmployeeDashboard() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [idCardOpen, setIdCardOpen] = useState(false);
-  const [qatarTime, setQatarTime] = useState('');
-  const [punchMsg, setPunchMsg] = useState<string | null>(null);
+  const [payslip, setPayslip] = useState<any>(null);
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const updateTime = () => {
-      setQatarTime(
-        new Date().toLocaleTimeString('en-GB', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: true
-        })
-      );
-    };
-    updateTime();
-    const timer = setInterval(updateTime, 1000);
+    const timer = setInterval(() => setNow(new Date()), 20_000);
     return () => clearInterval(timer);
   }, []);
 
-  const { data: metrics, isLoading } = useQuery({
+  const { data: metrics, isLoading, isError, refetch } = useQuery({
     queryKey: ['ess-dashboard'],
     queryFn: async () => {
       const res = await api.get('/ess/dashboard');
@@ -52,6 +77,16 @@ export default function EmployeeDashboard() {
     }
   });
 
+  const { data: payslips = [] } = useQuery({
+    queryKey: ['ess-payslips'],
+    queryFn: async () => {
+      const res = await api.get('/ess/payslips');
+      return res.data.data;
+    }
+  });
+
+  const { appraisals } = useMyAppraisals();
+
   const punchMutation = useMutation({
     mutationFn: async () => {
       const res = await api.post('/ess/attendance/punch', {});
@@ -60,171 +95,169 @@ export default function EmployeeDashboard() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['today-attendance-punch'] });
       queryClient.invalidateQueries({ queryKey: ['ess-dashboard'] });
-      setPunchMsg(data.message || 'Punch logged successfully!');
-      setTimeout(() => setPunchMsg(null), 4000);
+      setNow(new Date());
+      toast({ title: 'Punch saved', description: data?.message, type: 'success' });
+    },
+    onError: (err: any) => {
+      toast({ title: 'Punch not saved', description: err.response?.data?.message || 'Please try again.', type: 'error' });
     }
   });
 
-  if (isLoading) return <div className="p-8 text-center text-sm text-muted-foreground">Loading your corporate portal...</div>;
-  if (!metrics) return null;
+  if (isLoading) return <LoadingState />;
+  if (isError || !metrics) {
+    return (
+      <EmptyState title="Your home page did not load" action={<Button onClick={() => refetch()}>Try again</Button>}>
+        Check your connection and try again.
+      </EmptyState>
+    );
+  }
+
+  const { profile, leaveBalance, pendingRequests, upcomingShifts } = metrics;
+  const today = now.toLocaleDateString('en-CA', { timeZone: QATAR });
+  const hour = Number(now.toLocaleTimeString('en-GB', { hour: '2-digit', timeZone: QATAR }));
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const todayShift = upcomingShifts.find((s: any) => s.date.slice(0, 10) === today);
 
   const isClockedIn = todayPunch?.status === 'CLOCKED_IN';
-  const checkInStr = todayPunch?.record?.checkIn
-    ? new Date(todayPunch.record.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : null;
+  const checkIn = todayPunch?.record?.checkIn;
+  const checkOut = todayPunch?.record?.checkOut;
+  const worked = checkIn ? ((checkOut ? new Date(checkOut) : now).getTime() - new Date(checkIn).getTime()) / 60000 : 0;
+  const left = todayShift && !todayShift.isOffDay ? shiftHours(todayShift.shift) - worked : 0;
+
+  const leaveTotal = Number(leaveBalance.total) || 0;
+  const leaveUsed = Number(leaveBalance.used) || 0;
+  const waiting = pendingRequests === 1 ? 'One request is waiting.' : pendingRequests > 1 ? `${pendingRequests} requests are waiting.` : '';
+  const latest = payslips[0];
+  const openReviews = appraisals.filter((a: any) => a.status === 'SELF_EVALUATION_PENDING' || a.status === 'PENDING');
 
   return (
-    <div className="space-y-5">
-      {/* Corporate Executive Welcome Banner */}
-      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-slate-800 relative overflow-hidden">
-        {/* Subtle holographic glow */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-slate-700 border-2 border-white/20 flex items-center justify-center text-xl font-black text-white shrink-0 shadow-md">
-              {metrics.profile.firstName?.[0]}{metrics.profile.lastName?.[0]}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                  {metrics.profile.firstName} {metrics.profile.lastName}
-                </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Verified
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                {metrics.profile.designation} • {metrics.profile.department}
-              </p>
-              <div className="text-[10px] text-slate-400 font-mono mt-1">
-                EMP ID: {metrics.profile.empCode} • QID: {metrics.profile.qidNumber}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Header Actions */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-white/10">
-            <Link
-              to="/ess/profile"
-              className="px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/20 flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
-            >
-              <User className="h-3.5 w-3.5 text-blue-400" />
-              <span>My Profile</span>
-            </Link>
-
-            <button
-              onClick={() => setIdCardOpen(true)}
-              className="px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/20 flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
-            >
-              <CreditCard className="h-3.5 w-3.5 text-amber-400" />
-              <span>Digital Corporate ID</span>
-            </button>
-
-            <button
-              onClick={() => punchMutation.mutate()}
-              disabled={punchMutation.isPending}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 flex items-center gap-1.5 ${
-                isClockedIn
-                  ? 'bg-rose-500 hover:bg-rose-600 text-white'
-                  : 'bg-emerald-500 hover:bg-emerald-600 text-white'
-              }`}
-            >
-              <Clock className="h-3.5 w-3.5" />
-              <span>
-                {punchMutation.isPending
-                  ? 'Processing...'
-                  : isClockedIn
-                  ? `Clock Out (${checkInStr})`
-                  : 'Clock In Now'}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Live Qatar Time & Status Line */}
-        <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-2">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 text-amber-400" />
-            <span>State of Qatar (AST):</span>
-            <span className="font-mono font-bold text-white">{qatarTime}</span>
-          </div>
-          {punchMsg && (
-            <span className="text-emerald-400 font-medium text-xs flex items-center gap-1">
-              <CheckCircle2 className="h-3.5 w-3.5" /> {punchMsg}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <StatusCard 
-          title="Remaining Leave Balance" 
-          value={`${metrics.leaveBalance.remaining} days`} 
-          icon={Plane} 
-          variant="primary" 
-        />
-        <StatusCard 
-          title="Used Leaves This Year" 
-          value={`${metrics.leaveBalance.used} days`} 
-          icon={CalendarDays} 
-          variant="warning" 
-        />
-        <StatusCard 
-          title="Pending Requests" 
-          value={metrics.pendingRequests} 
-          icon={Clock} 
-          variant="purple" 
-        />
-      </div>
-
-      <DigitalIdCardModal
-        isOpen={idCardOpen}
-        onClose={() => setIdCardOpen(false)}
-        employeeData={metrics.profile}
+    <div className="space-y-6">
+      <PageHeader
+        title={`${greeting}, ${profile.firstName}`}
+        description={`${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: QATAR })}. ${
+          !todayShift ? 'No shift is planned for you today.' : todayShift.isOffDay ? 'Today is your rest day.' : `Your shift today is ${shiftText(todayShift)}.`
+        }`}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
-        <div className="bg-card rounded-xl border border-border overflow-hidden">
-          <div className="p-4 border-b border-border bg-muted/30">
-            <h2 className="font-semibold flex items-center">
-              <CalendarDays className="w-5 h-5 mr-2 text-primary" />
-              Upcoming Duty Schedule
-            </h2>
-          </div>
-          <div className="divide-y divide-border">
-            {metrics.upcomingShifts.length === 0 ? (
-              <div className="p-6 text-center text-muted-foreground">No upcoming shifts scheduled.</div>
-            ) : (
-              metrics.upcomingShifts.map((shift: any) => (
-                <div key={shift.id} className="p-4 flex justify-between items-center hover:bg-muted/30 transition-colors">
-                  <div>
-                    <div className="font-medium">{format(new Date(shift.date), 'EEEE, MMM do, yyyy')}</div>
-                    <div className="text-sm text-muted-foreground">{shift.shift?.name || 'No Shift'}</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold">{shift?.shift?.startTime && shift?.shift?.endTime ? `${shift.shift.startTime} - ${shift.shift.endTime}` : '--:--'}</div>
-                    {shift.isOffDay ? (
-                      <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-medium">OFF DAY</span>
-                    ) : (
-                      <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">WORKING</span>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-6">
+          <section className="overflow-hidden rounded-2xl bg-sidebar text-white" aria-label="Punch">
+            <div className="flex flex-wrap items-center justify-between gap-5 p-6 sm:p-8">
+              <div>
+                <p className="text-base">
+                  {checkOut
+                    ? `You came in at ${clockTime(checkIn)} and left at ${clockTime(checkOut)}`
+                    : checkIn
+                    ? `You came in at ${clockTime(checkIn)}`
+                    : 'You have not come in yet'}
+                </p>
+                <p className="mt-1 text-4xl font-medium tabular-nums sm:text-5xl">{checkIn ? span(worked) : clockTime(now)}</p>
+                <p className="mt-2 text-sm">
+                  {checkOut
+                    ? 'Your hours for today are saved.'
+                    : isClockedIn && left > 0
+                    ? `${span(left)} left in your shift`
+                    : isClockedIn && todayShift && !todayShift.isOffDay
+                    ? 'Your shift hours are done'
+                    : checkIn
+                    ? `It is ${clockTime(now)} in Qatar`
+                    : 'Time in Qatar'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => punchMutation.mutate()}
+                disabled={punchMutation.isPending}
+                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-lg font-medium text-[#0B3B3F] hover:bg-[#E3EFEE] disabled:opacity-60 sm:w-auto"
+              >
+                <Clock className="h-5 w-5" />
+                {punchMutation.isPending ? 'Saving…' : isClockedIn ? 'Punch out' : 'Punch in'}
+              </button>
+            </div>
+            <Sadu height={12} />
+          </section>
+
+          <Panel title="Your next shifts" flush>
+            <Table
+              minWidth={0}
+              head={['Day', 'Shift', <span key="h" className="block text-right">Hours</span>]}
+              empty={<EmptyState title="No shifts are planned for you yet" />}
+            >
+              {upcomingShifts.map((entry: any) => (
+                <tr key={entry.id}>
+                  <td>{format(new Date(entry.date.slice(0, 10) + 'T00:00'), 'EEEE d MMMM')}</td>
+                  <td>
+                    {shiftText(entry)}
+                    {!entry.isOffDay && entry.shift?.startTime && <span className="block text-sm text-muted-foreground">{entry.shift.name}</span>}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {entry.date.slice(0, 10) === today ? 'Today' : entry.isOffDay || !shiftHours(entry.shift) ? '' : span(shiftHours(entry.shift))}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </Panel>
         </div>
 
-        <div className="bg-card rounded-xl border border-border p-6 flex flex-col justify-center items-center text-center">
-          <CheckCircle2 className="w-16 h-16 text-green-500 mb-4" />
-          <h3 className="text-xl font-bold mb-2">You are all caught up!</h3>
-          <p className="text-muted-foreground">
-            You have no pending tasks or compliance actions required. Have a great day!
-          </p>
+        <div className="min-w-0 space-y-6">
+          <Panel>
+            <p className="text-sm text-muted-foreground">Leave left</p>
+            <p className="mt-1 text-4xl font-medium tabular-nums">{leaveBalance.remaining} days</p>
+            <Progress className="mt-4" value={leaveTotal ? (leaveUsed / leaveTotal) * 100 : 0} label="Leave used" />
+            <p className="mt-3 text-sm text-muted-foreground">
+              {leaveUsed} of {leaveTotal} days used. {waiting}
+            </p>
+            <Button className="mt-4 w-full" onClick={() => navigate('/ess/leaves')}>Ask for leave</Button>
+          </Panel>
+
+          <Panel title="Latest payslip">
+            {latest ? (
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium">{payslipMonth(latest)}</p>
+                  <p className="text-sm text-muted-foreground">{money(latest.netSalary)} QAR</p>
+                </div>
+                <Button variant="outline" onClick={() => setPayslip(toPayslipRecord(latest))}>Open</Button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">Your first payslip shows here after payday.</p>
+            )}
+          </Panel>
+
+          <Panel title="To do">
+            {openReviews.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing is waiting for you.</p>
+            ) : (
+              <ul className="space-y-4">
+                {openReviews.map((review: any) => (
+                  <li key={review.id} className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-medium">Write your self review</p>
+                      <p className="text-sm text-muted-foreground">
+                        {review.reviewPeriod}{review.dueDate ? `, due ${format(new Date(review.dueDate), 'd MMMM')}` : ''}
+                      </p>
+                    </div>
+                    <Button variant="outline" onClick={() => navigate(`/performance/evaluate/${review.id}`)}>Start</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant="outline" className="px-2" onClick={() => setIdCardOpen(true)}><CreditCard className="h-4 w-4" />ID card</Button>
+            <Link to="/ess/profile" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
+              <User className="h-4 w-4" />Profile
+            </Link>
+            <Link to="/letters" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
+              <FileText className="h-4 w-4" />Letter
+            </Link>
+          </div>
         </div>
       </div>
+
+      <DigitalIdCardModal isOpen={idCardOpen} onClose={() => setIdCardOpen(false)} employeeData={profile} />
+      <PayslipModal isOpen={!!payslip} onClose={() => setPayslip(null)} record={payslip} />
     </div>
   );
 }

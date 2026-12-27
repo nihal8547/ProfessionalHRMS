@@ -19,10 +19,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         <ToastPrimitive.Root
           key={id}
           className={cn(
-            'pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-md border p-6 pr-8 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full',
-            type === 'success' ? 'bg-green-50 border-green-200 text-green-900' : 
-            type === 'error' ? 'bg-red-50 border-red-200 text-red-900' :
-            'bg-white border-gray-200 text-gray-900'
+            'pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden rounded-xl border p-4 pr-10 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full',
+            type === 'success' ? 'bg-soft border-transparent text-soft-foreground' : 
+            type === 'error' ? 'bg-bad border-transparent text-bad-foreground' :
+            'bg-card border-border text-foreground'
           )}
         >
           <div className="grid gap-1">

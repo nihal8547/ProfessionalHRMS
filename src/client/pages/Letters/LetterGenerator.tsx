@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileText, Printer, Search, FileSignature, Globe, Landmark, Languages } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { format } from 'date-fns';
 import api from '@/lib/api';
-import { SearchableSelect } from '@/components/ui/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
+import { Button, Choices, EmptyState, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import { SearchableSelect } from '@/components/ui/SearchableSelect';
+import { PaperFoot, PaperHead, SignatureLine } from '@/components/PaperHead';
 
 type LetterType = 'SALARY_CERTIFICATE' | 'NOC_DRIVING' | 'NOC_VISA' | 'EXPERIENCE_CERT';
 type Language = 'EN' | 'AR' | 'BILINGUAL';
@@ -17,6 +19,13 @@ const schema = z.object({
 });
 
 type LetterFormValues = z.infer<typeof schema>;
+
+const LETTERS: { value: LetterType; label: string; detail: string }[] = [
+  { value: 'SALARY_CERTIFICATE', label: 'Salary certificate', detail: 'For banks' },
+  { value: 'NOC_DRIVING', label: 'NOC for driving licence', detail: 'For the traffic department' },
+  { value: 'NOC_VISA', label: 'NOC for a visa', detail: 'Tourist or business' },
+  { value: 'EXPERIENCE_CERT', label: 'Experience certificate', detail: 'For past and current staff' },
+];
 
 export default function LetterGenerator() {
   const { control, watch, formState: { errors } } = useForm<LetterFormValues>({
@@ -53,14 +62,16 @@ export default function LetterGenerator() {
 
   const employee = employees?.find((e: any) => e.id === selectedEmployeeId);
 
+  // Kept for as long as the page is open, so the number does not change while typing.
+  const [reference] = useState(() => `HR/${new Date().getFullYear()}/${Math.floor(Math.random() * 1000).toString().padStart(4, '0')}`);
   const currentDate = format(new Date(), 'dd MMMM yyyy');
 
   const getLetterTitle = () => {
     switch (letterType) {
-      case 'SALARY_CERTIFICATE': return { en: 'SALARY CERTIFICATE', ar: 'شهادة راتب' };
-      case 'NOC_DRIVING': return { en: 'NO OBJECTION CERTIFICATE', ar: 'شهادة عدم ممانعة' };
-      case 'NOC_VISA': return { en: 'NO OBJECTION CERTIFICATE', ar: 'شهادة عدم ممانعة' };
-      case 'EXPERIENCE_CERT': return { en: 'EXPERIENCE CERTIFICATE', ar: 'شهادة خبرة' };
+      case 'SALARY_CERTIFICATE': return { en: 'Salary certificate', ar: 'شهادة راتب' };
+      case 'NOC_DRIVING': return { en: 'No objection certificate', ar: 'شهادة عدم ممانعة' };
+      case 'NOC_VISA': return { en: 'No objection certificate', ar: 'شهادة عدم ممانعة' };
+      case 'EXPERIENCE_CERT': return { en: 'Experience certificate', ar: 'شهادة خبرة' };
     }
   };
 
@@ -114,163 +125,65 @@ export default function LetterGenerator() {
 
   return (
     <div className="space-y-6 print:m-0 print:p-0">
-      
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <FileSignature className="h-6 w-6 mr-2 text-primary" />
-            Official Letter & NOC Generator
-          </h1>
-          <p className="text-sm text-muted-foreground">Generate compliant, bilingual official company letters and certificates.</p>
-        </div>
+      <div className="print:hidden">
+        <PageHeader title="Write a letter" description="Pick a letter and a person. The page on the right is ready to print." />
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 print:block print:m-0 print:p-0">
-        
-        <div className="xl:col-span-4 space-y-6 print:hidden">
-          
-          <div className="bg-card p-6 rounded-xl border border-border shadow-sm space-y-5">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">Select Employee *</label>
-              <SearchableSelect
-                name="employeeId"
-                control={control}
-                options={employees.map((emp: any) => ({ 
-                  value: emp.id, 
-                  label: `${emp.firstName} ${emp.lastName} (${emp.empCode})` 
-                }))}
-                placeholder="Search employee..."
-                isLoading={isLoadingEmployees}
-              />
-              {errors.employeeId && <p className="text-red-500 text-xs mt-1">{errors.employeeId.message}</p>}
-            </div>
-
-            <div>
-              <label className="text-sm font-medium mb-1.5 flex items-center">
-                <FileText className="h-4 w-4 mr-1.5 text-muted-foreground" /> Letter Type
-              </label>
-              <select 
-                className="w-full px-3 py-2 border border-input rounded-md focus:ring-primary/50 text-sm"
-                value={letterType}
-                onChange={(e) => setLetterType(e.target.value as LetterType)}
-              >
-                <option value="SALARY_CERTIFICATE">Salary Certificate (For Banks)</option>
-                <option value="NOC_DRIVING">NOC for Qatar Driving License</option>
-                <option value="NOC_VISA">NOC for Tourist/Business Visa</option>
-                <option value="EXPERIENCE_CERT">Experience & Service Certificate</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium mb-1.5 flex items-center">
-                <Landmark className="h-4 w-4 mr-1.5 text-muted-foreground" /> Addressee / To
-              </label>
-              <input 
-                type="text" 
-                value={addressee}
-                onChange={(e) => setAddressee(e.target.value)}
-                placeholder="e.g. Qatar National Bank"
-                className="w-full px-3 py-2 border border-input rounded-md text-sm" 
-              />
-            </div>
-
-            <div>
-              <label className="text-sm font-medium mb-1.5 flex items-center">
-                <Languages className="h-4 w-4 mr-1.5 text-muted-foreground" /> Output Language
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['BILINGUAL', 'EN', 'AR'] as const).map(lang => (
+      <div className="grid items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)] print:m-0 print:block print:p-0">
+        <Panel className="print:hidden">
+          <div className="space-y-5">
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Which letter?</legend>
+              <div className="space-y-2.5">
+                {LETTERS.map((l) => (
                   <button
-                    key={lang}
-                    onClick={() => setLanguage(lang)}
-                    className={`py-1.5 text-xs font-medium rounded-md border ${
-                      language === lang 
-                        ? 'bg-primary/10 border-primary/50 text-primary' 
-                        : 'bg-transparent border-input text-muted-foreground hover:bg-muted'
-                    }`}
+                    key={l.value}
+                    type="button"
+                    aria-pressed={letterType === l.value}
+                    onClick={() => setLetterType(l.value)}
+                    className={`w-full rounded-xl border px-4 py-3 text-left text-sm ${letterType === l.value ? 'border-primary bg-soft text-soft-foreground ring-1 ring-primary' : 'border-border hover:bg-muted'}`}
                   >
-                    {lang === 'EN' ? 'English' : lang === 'AR' ? 'Arabic' : 'Bilingual'}
+                    <span className="block font-medium">{l.label}</span>
+                    <span className="block text-xs opacity-80">{l.detail}</span>
                   </button>
                 ))}
               </div>
+            </fieldset>
+            <Field label="Who is it for?" error={errors.employeeId?.message}>
+              <SearchableSelect
+                name="employeeId"
+                control={control}
+                options={employees.map((emp: any) => ({ value: emp.id, label: `${emp.firstName} ${emp.lastName}, ${emp.empCode}` }))}
+                placeholder="Choose a person"
+                isLoading={isLoadingEmployees}
+              />
+            </Field>
+            <Field label="Addressed to"><input type="text" className={inputClass} value={addressee} onChange={(e) => setAddressee(e.target.value)} placeholder="Qatar National Bank" /></Field>
+            <div>
+              <p className="mb-1.5 text-sm font-medium">Language</p>
+              <Choices label="Language" value={language} onChange={setLanguage} options={[{ value: 'BILINGUAL', label: 'Both' }, { value: 'EN', label: 'English' }, { value: 'AR', label: 'Arabic' }]} />
             </div>
-
-            <div className="pt-2">
-              <label className="flex items-center space-x-2 text-sm font-medium cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  checked={includeSalary}
-                  onChange={(e) => setIncludeSalary(e.target.checked)}
-                  className="rounded border-input text-primary focus:ring-primary/50 h-4 w-4"
-                />
-                <span>Include Salary Breakdown</span>
-              </label>
-              <p className="text-xs text-muted-foreground ml-6 mt-1">
-                Toggle whether the gross salary and allowances are explicitly printed on the letter.
-              </p>
-            </div>
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm">
+              <input type="checkbox" checked={includeSalary} onChange={(e) => setIncludeSalary(e.target.checked)} className="h-5 w-5 rounded border-input accent-primary" />
+              Show the salary details
+            </label>
+            <Button className="w-full" onClick={handlePrint} disabled={!employee}><Printer className="mr-2 h-4 w-4" />Print or save PDF</Button>
           </div>
+        </Panel>
 
-          <button 
-            onClick={handlePrint}
-            disabled={!employee}
-            className="w-full flex items-center justify-center px-4 py-3 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-colors shadow-sm font-semibold disabled:opacity-50"
-          >
-            <Printer className="h-5 w-5 mr-2" /> Print / Export PDF
-          </button>
-        </div>
-
-        {/* Right Preview Panel - The actual Document */}
-        <div className="xl:col-span-8 print:w-full print:m-0 print:p-0 print:block">
+        <div className="min-w-0 print:m-0 print:block print:w-full print:p-0">
           {employee ? (
-            <div className="bg-white text-black p-10 md:p-14 min-h-[1056px] w-full max-w-[794px] mx-auto rounded-none md:rounded-xl shadow-lg border border-border print:border-none print:shadow-none print:m-0 print:w-full print:p-0 print:static print:max-w-none print:min-h-0 print-document-sheet" id="printable-letter">
-              
-              {/* Document Header */}
-              {settings?.documentHeader ? (
-                <div className="mb-10 w-full flex justify-center">
-                  <img src={settings.documentHeader} alt="Company Header" className="w-full max-h-40 object-contain object-top" />
-                </div>
-              ) : (
-                <div className="flex justify-between items-center border-b-2 border-gray-800 pb-6 mb-10 gap-4">
-                  <div className="flex items-center gap-4">
-                    {(settings?.logoUrl || user?.company?.logoUrl) && (
-                      <div className="h-16 w-16 rounded-xl border border-gray-200 p-1 flex items-center justify-center shrink-0 bg-white shadow-xs">
-                        <img src={settings?.logoUrl || user?.company?.logoUrl} alt="Company Logo" className="h-full w-full object-contain" />
-                      </div>
-                    )}
-                    <div className="text-left">
-                      <h2 className="text-2xl font-black text-blue-900 tracking-tight uppercase">
-                        {settings?.companyNameEn || settings?.nameEn || user?.company?.nameEn || 'COMPANY NAME'}
-                      </h2>
-                      <p className="text-xs text-gray-500 mt-1">
-                        C.R. No: {settings?.crNumber || user?.company?.crNumber || 'N/A'} | Est. ID: {settings?.computerCardNumber || settings?.establishmentCard || user?.company?.establishmentCard || 'N/A'}
-                      </p>
-                      {(settings?.molEmployerId || user?.company?.molId) && (
-                        <p className="text-xs text-gray-500">MOL ID: {settings?.molEmployerId || user?.company?.molId}</p>
-                      )}
-                      <p className="text-xs text-gray-500">State of Qatar</p>
-                    </div>
-                  </div>
-                  <div className="text-right" dir="rtl">
-                    <h2 className="text-2xl font-black text-blue-900 font-arabic">
-                      {settings?.companyNameAr || settings?.nameAr || user?.company?.nameAr || ''}
-                    </h2>
-                    <p className="text-xs text-gray-500 mt-1 font-arabic">
-                      س.ت: {settings?.crNumber || user?.company?.crNumber || 'N/A'} | قيد منشأة: {settings?.computerCardNumber || settings?.establishmentCard || user?.company?.establishmentCard || 'N/A'}
-                    </p>
-                    <p className="text-xs text-gray-500 font-arabic">دولة قطر</p>
-                  </div>
-                </div>
-              )}
+            <div id="printable-letter" className="print-document-sheet mx-auto w-full max-w-[860px] bg-white p-6 text-[#12282B] sm:p-12 xl:min-h-[1000px] print:static print:m-0 print:min-h-0 print:w-full print:max-w-none print:p-0">
+              <PaperHead company={{ ...user?.company, ...settings }} />
 
               {/* Meta data */}
-              <div className="flex justify-between text-sm font-medium mb-12">
-                <div>Date: {currentDate}</div>
-                <div>Ref: HR/{new Date().getFullYear()}/{Math.floor(Math.random() * 1000).toString().padStart(4, '0')}</div>
+              <div className="flex justify-between mb-8 text-sm">
+                <div>{currentDate}</div>
+                <div>Ref: {reference}</div>
               </div>
 
               {/* Addressee */}
-              <div className="mb-10 text-sm font-bold flex justify-between">
+              <div className="mb-8 text-sm flex justify-between">
                 {(language === 'EN' || language === 'BILINGUAL') && (
                   <div>{addressee}</div>
                 )}
@@ -282,15 +195,15 @@ export default function LetterGenerator() {
               {/* Title */}
               <div className="text-center mb-10">
                 {(language === 'EN' || language === 'BILINGUAL') && (
-                  <h3 className="text-lg font-bold underline uppercase tracking-widest mb-1">{title.en}</h3>
+                  <h3 className="mb-1 text-lg font-medium">{title.en}</h3>
                 )}
                 {(language === 'AR' || language === 'BILINGUAL') && (
-                  <h3 className="text-xl font-bold underline" dir="rtl">{title.ar}</h3>
+                  <h3 className="text-xl font-medium" dir="rtl">{title.ar}</h3>
                 )}
               </div>
 
               {/* Body Text */}
-              <div className={`space-y-8 text-[15px] leading-relaxed text-justify ${language === 'BILINGUAL' ? 'grid grid-cols-2 gap-8 space-y-0' : ''}`}>
+              <div className={`space-y-8 text-sm leading-relaxed ${language === 'BILINGUAL' ? 'grid gap-8 sm:grid-cols-2 sm:space-y-0 print:grid-cols-2 print:space-y-0' : ''}`}>
                 {(language === 'EN' || language === 'BILINGUAL') && (
                   <div>
                     {body.en.split('\n\n').map((paragraph, idx) => (
@@ -310,10 +223,10 @@ export default function LetterGenerator() {
 
               {/* Salary Breakdown (Optional) */}
               {includeSalary && (
-                <div className={`mt-10 ${language === 'BILINGUAL' ? 'grid grid-cols-2 gap-8' : ''}`}>
+                <div className={`mt-10 ${language === 'BILINGUAL' ? 'grid gap-8 sm:grid-cols-2 print:grid-cols-2' : ''}`}>
                   {(language === 'EN' || language === 'BILINGUAL') && (
                     <div>
-                      <h4 className="font-bold underline mb-3 text-sm">Salary Details:</h4>
+                      <h4 className="mb-3 text-sm font-medium">Salary Details:</h4>
                       <table className="w-full text-sm border-collapse">
                         <tbody>
                           <tr><td className="py-1">Basic Salary:</td><td className="font-medium text-right">QAR {Number(employee.basicSalary || 0).toLocaleString()}</td></tr>
@@ -327,7 +240,7 @@ export default function LetterGenerator() {
 
                   {(language === 'AR' || language === 'BILINGUAL') && (
                     <div dir="rtl">
-                      <h4 className="font-bold underline mb-3 text-sm font-arabic text-right">تفاصيل الراتب:</h4>
+                      <h4 className="mb-3 text-sm font-medium font-arabic text-right">تفاصيل الراتب:</h4>
                       <table className="w-full text-sm border-collapse font-arabic">
                         <tbody>
                           <tr><td className="py-1 text-right">الراتب الأساسي:</td><td className="font-medium text-left" dir="ltr">QAR {Number(employee.basicSalary || 0).toLocaleString()}</td></tr>
@@ -341,40 +254,16 @@ export default function LetterGenerator() {
                 </div>
               )}
 
-              {/* Signatures / Footer */}
-              {settings?.documentFooter ? (
-                <div className="mt-32 w-full flex justify-center">
-                  <img src={settings.documentFooter} alt="Company Footer" className="w-full max-h-48 object-contain object-bottom" />
+              <PaperFoot company={settings}>
+                <div className="mt-20 flex items-end justify-between gap-6">
+                  <div className="w-44"><SignatureLine en="Human Resources" ar="إدارة الموارد البشرية" /></div>
+                  <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border border-dashed border-gray-400 text-center text-xs text-gray-500">Company<br />seal</div>
+                  <div className="w-44"><SignatureLine en="General Manager" ar="المدير العام" /></div>
                 </div>
-              ) : (
-                <div className="mt-32 flex justify-between items-end">
-                  <div className="text-center w-48">
-                    <div className="border-t border-gray-400 pt-2 font-bold text-sm">Human Resources Dept.</div>
-                    <div className="text-xs text-gray-500 font-arabic mt-1">إدارة الموارد البشرية</div>
-                  </div>
-                  
-                  <div className="text-center">
-                    <div className="w-32 h-32 border-2 border-blue-900 rounded-full flex items-center justify-center text-blue-900 font-black opacity-30 transform -rotate-12 mb-4 mx-auto">
-                      COMPANY SEAL
-                    </div>
-                  </div>
-
-                  <div className="text-center w-48">
-                    <div className="border-t border-gray-400 pt-2 font-bold text-sm">General Manager</div>
-                    <div className="text-xs text-gray-500 font-arabic mt-1">المدير العام</div>
-                  </div>
-                </div>
-              )}
-
+              </PaperFoot>
             </div>
           ) : (
-            <div className="bg-muted/30 border-2 border-dashed border-border rounded-xl h-full min-h-[600px] flex flex-col items-center justify-center text-center p-8 print:hidden">
-              <Globe className="h-12 w-12 text-muted-foreground/50 mb-4" />
-              <h3 className="text-lg font-medium text-foreground mb-1">Select an Employee</h3>
-              <p className="text-muted-foreground text-sm max-w-sm">
-                Choose an employee from the panel to instantly generate their official bilingual letter.
-              </p>
-            </div>
+            <Panel className="print:hidden"><EmptyState title="The letter shows here">Choose who the letter is for.</EmptyState></Panel>
           )}
         </div>
       </div>

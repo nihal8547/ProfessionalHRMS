@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { Mail, Shield, Save, Send, Loader2 } from 'lucide-react';
+import { Send } from 'lucide-react';
 import api from '@/lib/api';
+import { Button, CheckRow, Field, LoadingState, Note, PageHeader, Section, inputClass } from '@/components/ui';
 
 interface EmailSettingsForm {
   smtpHost: string;
@@ -20,7 +21,7 @@ export default function EmailSettings() {
   const [testEmail, setTestEmail] = useState('');
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
-  const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<EmailSettingsForm>();
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<EmailSettingsForm>();
 
   useEffect(() => {
     fetchSettings();
@@ -31,7 +32,7 @@ export default function EmailSettings() {
       const { data } = await api.get('/settings/email');
       reset(data.data);
     } catch (error: any) {
-      setMessage({ type: 'error', text: 'Failed to load email settings.' });
+      setMessage({ type: 'error', text: 'The email settings did not load.' });
     } finally {
       setLoading(false);
     }
@@ -42,10 +43,10 @@ export default function EmailSettings() {
     setMessage(null);
     try {
       const response = await api.put('/settings/email', data);
-      setMessage({ type: 'success', text: 'Email settings saved successfully.' });
+      setMessage({ type: 'success', text: 'Email settings saved.' });
       reset(response.data.data); // Reset with safe password
     } catch (error: any) {
-      setMessage({ type: 'error', text: error.response?.data?.message || 'Failed to save settings.' });
+      setMessage({ type: 'error', text: error.response?.data?.message || 'Not saved. Please try again.' });
     } finally {
       setSaving(false);
     }
@@ -53,7 +54,7 @@ export default function EmailSettings() {
 
   const handleTestEmail = async () => {
     if (!testEmail) {
-      setMessage({ type: 'error', text: 'Please enter a test email address.' });
+      setMessage({ type: 'error', text: 'Write an email address first.' });
       return;
     }
     
@@ -61,151 +62,43 @@ export default function EmailSettings() {
     setMessage(null);
     try {
       await api.post('/settings/email/test', { to: testEmail });
-      setMessage({ type: 'success', text: 'Test email sent successfully! Please check your inbox.' });
+      setMessage({ type: 'success', text: 'Test sent. Look in that inbox.' });
     } catch (error: any) {
-      setMessage({ type: 'error', text: error.response?.data?.message || 'Failed to send test email.' });
+      setMessage({ type: 'error', text: error.response?.data?.message || 'The test did not go out. Check the server details.' });
     } finally {
       setTesting(false);
     }
   };
 
-  if (loading) {
-    return <div className="p-8 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
-  }
+  if (loading) return <LoadingState />;
 
   return (
-    <div className="space-y-6 max-w-5xl p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Email & SMTP Settings</h1>
-        <p className="text-muted-foreground mt-1">Configure your SMTP server to send automated email alerts and notifications.</p>
-      </div>
-
-      {message && (
-        <div className={`p-4 mb-6 rounded-md text-sm ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
-          {message.text}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 border border-border rounded-xl bg-card">
-          <div className="col-span-2 flex items-center space-x-2 pb-2 border-b border-border">
-            <Mail className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold">SMTP Configuration</h2>
+    <div className="space-y-6">
+      <form id="email-form" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <PageHeader title="Email settings" description="Alerts and payslips go out from this address." actions={<Button type="submit" isLoading={saving}>Save changes</Button>} />
+        {message && <Note tone={message.type === 'success' ? 'ok' : 'bad'}>{message.text}</Note>}
+        <Section title="Mail server" description="Your IT person or email provider has these.">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Server (SMTP host)" error={errors.smtpHost?.message}><input placeholder="smtp.office365.com" className={inputClass} {...register('smtpHost', { required: 'Write the server name' })} /></Field>
+            <Field label="Port" error={errors.smtpPort?.message}><input type="number" placeholder="587" className={inputClass} {...register('smtpPort', { required: 'Write the port' })} /></Field>
+            <Field label="Username" error={errors.smtpUser?.message}><input placeholder="alerts@yourcompany.com" className={inputClass} {...register('smtpUser', { required: 'Write the username' })} /></Field>
+            <Field label="Password" error={errors.smtpPass?.message}><input type="password" autoComplete="new-password" placeholder="Leave empty to keep the current one" className={inputClass} {...register('smtpPass')} /></Field>
           </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">SMTP Host</label>
-            <input 
-              {...register('smtpHost', { required: 'SMTP Host is required' })}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="smtp.gmail.com or smtp.office365.com"
-            />
-            {errors.smtpHost && <p className="text-xs text-red-500">{errors.smtpHost.message}</p>}
+          <CheckRow label="Use a secure connection (SSL/TLS)" {...register('smtpSecure')} />
+        </Section>
+        <Section title="Sender" description="What people see in their inbox.">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="From address" error={errors.fromEmail?.message}><input placeholder="alerts@yourcompany.com" className={inputClass} {...register('fromEmail', { required: 'Write the address' })} /></Field>
+            <Field label="From name" error={errors.fromName?.message}><input placeholder="Alfa HRMS" className={inputClass} {...register('fromName', { required: 'Write the name' })} /></Field>
           </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">SMTP Port</label>
-            <input 
-              type="number"
-              {...register('smtpPort', { required: 'Port is required' })}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="587 or 465"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">SMTP Username</label>
-            <input 
-              {...register('smtpUser', { required: 'Username is required' })}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="alerts@yourcompany.com"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">SMTP Password / App Password</label>
-            <input 
-              type="password"
-              {...register('smtpPass')}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="Leave blank to keep unchanged"
-            />
-          </div>
-
-          <div className="col-span-2 flex items-center space-x-2">
-            <input 
-              type="checkbox"
-              id="smtpSecure"
-              {...register('smtpSecure')}
-              className="w-4 h-4 text-primary rounded border-border"
-            />
-            <label htmlFor="smtpSecure" className="text-sm font-medium flex items-center">
-              <Shield className="w-4 h-4 mr-1 text-green-600" />
-              Use Secure Connection (SSL/TLS)
-            </label>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 border border-border rounded-xl bg-card">
-          <div className="col-span-2 pb-2 border-b border-border">
-            <h2 className="text-lg font-semibold">Sender Identity</h2>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">From Email Address</label>
-            <input 
-              {...register('fromEmail', { required: 'From Email is required' })}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="alerts@yourcompany.com"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium">From Name</label>
-            <input 
-              {...register('fromName', { required: 'From Name is required' })}
-              className="w-full p-2 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none"
-              placeholder="HRMS Alert System"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button 
-            type="submit" 
-            disabled={saving}
-            className="flex items-center px-6 py-2.5 bg-primary text-primary-foreground font-medium rounded-lg hover:bg-primary/90 disabled:opacity-70 transition-colors"
-          >
-            {saving ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Save className="w-5 h-5 mr-2" />}
-            Save Configuration
-          </button>
-        </div>
+        </Section>
       </form>
-
-      {/* Test Email Section */}
-      <div className="mt-12 p-6 border border-border rounded-xl bg-muted/20">
-        <h2 className="text-lg font-semibold mb-2">Test Configuration</h2>
-        <p className="text-sm text-muted-foreground mb-4">Send a test email to verify your SMTP settings are working correctly.</p>
-        
-        <div className="flex items-center space-x-3 max-w-md">
-          <input 
-            type="email"
-            value={testEmail}
-            onChange={(e) => setTestEmail(e.target.value)}
-            placeholder="Enter test email address"
-            className="flex-1 p-2.5 border border-border rounded-md bg-background focus:ring-2 focus:ring-primary outline-none text-sm"
-          />
-          <button 
-            onClick={handleTestEmail}
-            disabled={testing || !testEmail}
-            className="flex items-center px-4 py-2.5 bg-secondary text-secondary-foreground font-medium rounded-lg hover:bg-secondary/80 disabled:opacity-70 transition-colors"
-          >
-            {testing ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
-            Send Test
-          </button>
+      <Section title="Try it" description="Send yourself a test before you rely on it.">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Send a test to" className="flex-[1_1_240px]"><input type="email" className={inputClass} value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder="you@yourcompany.com" /></Field>
+          <Button variant="outline" onClick={handleTestEmail} disabled={!testEmail} isLoading={testing}><Send className="mr-2 h-4 w-4" />Send test</Button>
         </div>
-      </div>
+      </Section>
     </div>
   );
 }

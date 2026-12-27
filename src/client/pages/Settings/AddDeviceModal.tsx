@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X, Save, Cpu, Wifi } from 'lucide-react';
+import { Cpu, Wifi } from 'lucide-react';
 import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
+import { Button, Dialog, Field, inputClass } from '@/components/ui';
 
 const deviceSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -83,16 +84,16 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
     try {
       if (device?.id) {
         await api.put(`/devices/${device.id}`, data);
-        toast({ title: 'Success', description: 'Device updated successfully', type: 'success' });
+        toast({ title: 'Device saved', type: 'success' });
       } else {
         await api.post('/devices', data);
-        toast({ title: 'Success', description: 'Device registered successfully', type: 'success' });
+        toast({ title: 'Device added', type: 'success' });
       }
       onSuccess();
       onClose();
     } catch (error: any) {
       toast({
-        title: 'Error',
+        title: 'Not saved',
         description: error.response?.data?.message || 'Failed to save device configuration.',
         type: 'error'
       });
@@ -104,50 +105,42 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-background/80 backdrop-blur-sm p-0 sm:p-4">
-      <div className="bg-card w-full max-w-2xl rounded-t-2xl sm:rounded-xl border border-border shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-border">
-          <h2 className="text-lg sm:text-xl font-semibold">{device ? 'Edit Device' : 'Add New Device'}</h2>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog wide
+      onClose={onClose}
+      title={device ? 'Change this device' : 'Add a device'}
+      footer={
+            <>
+              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+              <Button type="submit" form="device-form" isLoading={isSubmitting}>{device ? 'Save changes' : 'Add device'}</Button>
+            </>
+          }
+    >
+        
 
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
-          <form id="device-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-6">
+        <form id="device-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5 sm:space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Device Label</label>
-                <input {...register('name')} className="w-full px-3 py-2 border rounded-md" placeholder="e.g. Main Entrance" />
-                {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium">Location</label>
-                <input {...register('location')} className="w-full px-3 py-2 border rounded-md" placeholder="e.g. Doha Branch" />
-              </div>
+              <Field label="Name" error={errors.name?.message}><input {...register('name')} className={inputClass} placeholder="e.g. Main Entrance" /></Field>
+              <Field label="Where is it?"><input {...register('location')} className={inputClass} placeholder="e.g. Doha Branch" /></Field>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-sm font-medium">Brand</label>
-              <select {...register('brand')} className="w-full px-3 py-2 border rounded-md bg-transparent">
+            <Field label="Make"><select {...register('brand')} className={inputClass}>
                 <option value="ZKTECO">ZKTeco</option>
                 <option value="HIKVISION">Hikvision</option>
                 <option value="DAHUA">Dahua</option>
                 <option value="ANVIZ">Anviz</option>
                 <option value="GENERIC_TCP">Generic TCP</option>
-              </select>
-            </div>
+              </select></Field>
 
             <div className="space-y-3">
-              <label className="text-sm font-medium">Connection Type</label>
+              <label className="text-sm font-medium">How does it connect?</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <label className={`flex flex-col p-4 border rounded-lg cursor-pointer ${connType === 'DIRECT_TCP_IP' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'}`}>
                   <div className="flex items-center">
                     <input type="radio" value="DIRECT_TCP_IP" {...register('connectionType')} className="sr-only" />
                     <Wifi className={`w-5 h-5 mr-3 ${connType === 'DIRECT_TCP_IP' ? 'text-primary' : 'text-muted-foreground'}`} />
-                    <div className="font-medium text-sm">Local TCP/IP</div>
+                    <div className="font-medium text-sm">Local network (TCP/IP)</div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1 ml-8">Direct pull from local IP</p>
+                  <p className="text-xs text-muted-foreground mt-1 ml-8">The app reads the device on your own network</p>
                 </label>
 
                 <label className={`flex flex-col p-4 border rounded-lg cursor-pointer ${connType === 'CLOUD_PUSH_ADMS' ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/50'}`}>
@@ -156,7 +149,7 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
                     <Cpu className={`w-5 h-5 mr-3 ${connType === 'CLOUD_PUSH_ADMS' ? 'text-primary' : 'text-muted-foreground'}`} />
                     <div className="font-medium text-sm">Cloud Push (ADMS)</div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-1 ml-8">Device pushes to Server URL</p>
+                  <p className="text-xs text-muted-foreground mt-1 ml-8">The device sends punches over the internet</p>
                 </label>
               </div>
             </div>
@@ -164,36 +157,21 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
             {/* TCP/IP Settings */}
             {connType === 'DIRECT_TCP_IP' && (
               <div className="bg-muted/30 p-4 rounded-lg space-y-4 border border-border">
-                <h3 className="text-sm font-medium">TCP/IP Network Settings</h3>
+                <h3 className="text-sm font-medium">Network</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-                  <div className="space-y-1 sm:col-span-2">
-                    <label className="text-xs font-medium text-muted-foreground">IP Address</label>
-                    <input {...register('ipAddress')} className="w-full px-3 py-2 border rounded-md text-sm" placeholder="192.168.1.201" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-xs font-medium text-muted-foreground">Port</label>
-                    <input type="number" {...register('port')} className="w-full px-3 py-2 border rounded-md text-sm" />
-                  </div>
+                  <Field label="Address on the network" className="sm:col-span-2"><input {...register('ipAddress')} className={inputClass} placeholder="192.168.1.201" /></Field>
+                  <Field label="Port"><input type="number" {...register('port')} className={inputClass} /></Field>
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">Comm Key (Password)</label>
-                  <input type="number" {...register('commKey')} className="w-full px-3 py-2 border rounded-md text-sm" />
-                </div>
+                <Field label="Device password (Comm Key)"><input type="number" {...register('commKey')} className={inputClass} /></Field>
               </div>
             )}
 
             {/* ADMS Settings */}
             {connType === 'CLOUD_PUSH_ADMS' && (
               <div className="bg-muted/30 p-4 rounded-lg space-y-4 border border-border">
-                <h3 className="text-sm font-medium">ADMS Push Settings</h3>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">Device Serial Number (Required)</label>
-                  <input {...register('serialNumber')} className="w-full px-3 py-2 border rounded-md text-sm" placeholder="e.g. CJG12345678" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">Server Push URL (Enter this in the device)</label>
-                  <input readOnly value={`${window.location.origin}/api/v1/devices/adms/cdata`} className="w-full px-3 py-2 border rounded-md text-sm bg-muted text-muted-foreground cursor-not-allowed" />
-                </div>
+                <h3 className="text-sm font-medium">Cloud push</h3>
+                <Field label="Device Serial Number (Required)"><input {...register('serialNumber')} className={inputClass} placeholder="e.g. CJG12345678" /></Field>
+                <Field label="Server Push URL (Enter this in the device)"><input readOnly value={`${window.location.origin}/api/v1/devices/adms/cdata`} className={inputClass} /></Field>
               </div>
             )}
 
@@ -205,7 +183,7 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
 
               <div className="flex items-center space-x-2 flex-1">
                 <span className="text-sm text-muted-foreground">Sync every:</span>
-                <select {...register('syncIntervalMin')} className="flex-1 px-3 py-2 border rounded-md bg-transparent text-sm">
+                <select {...register('syncIntervalMin')} className="flex-1 px-3 py-2 border rounded-md bg-card text-sm">
                   <option value={5}>5 Minutes</option>
                   <option value={15}>15 Minutes</option>
                   <option value={60}>1 Hour</option>
@@ -214,17 +192,6 @@ export default function AddDeviceModal({ isOpen, onClose, onSuccess, device }: P
             </div>
 
           </form>
-        </div>
-
-        <div className="px-6 py-4 border-t border-border bg-muted/30 flex justify-end">
-          <button type="button" onClick={onClose} className="px-4 py-2 border rounded-md mr-3 text-sm font-medium hover:bg-muted">
-            Cancel
-          </button>
-          <button form="device-form" type="submit" disabled={isSubmitting} className="flex items-center px-6 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm font-medium disabled:opacity-50">
-            <Save className="w-4 h-4 mr-2" /> {isSubmitting ? 'Saving...' : 'Save Device'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

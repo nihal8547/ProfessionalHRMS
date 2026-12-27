@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, AlertTriangle, ChevronRight, Pencil, Trash2, Share2, Copy, Check } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Check, ExternalLink, FileText, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { format } from 'date-fns';
 import { useAuth } from '@/context/AuthContext';
 import api from '@/lib/api';
-import { DataTable, Button, Select, Badge } from '@/components/ui';
+import { cn } from '@/lib/utils';
+import { Avatar, Badge, Button, Choices, EmptyState, KeyValues, LoadingState, Note, PageHeader, SearchBox } from '@/components/ui';
 import AddEditEmployeeModal from './AddEditEmployeeModal';
 
 interface Employee {
@@ -17,6 +19,10 @@ interface Employee {
   designation?: string;
   status: string;
   profileImageUrl?: string;
+  phone?: string;
+  nationality?: string;
+  joinDate?: string;
+  basicSalary?: string | number;
   documents?: {
     docType: string;
     expiryDate: string;
@@ -38,7 +44,17 @@ export default function EmployeeList() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editEmployee, setEditEmployee] = useState<Employee | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+
+  // "Add a person" on the home page opens the form straight away
+  useEffect(() => {
+    if (searchParams.get('add')) {
+      setIsAddModalOpen(true);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -61,195 +77,175 @@ export default function EmployeeList() {
   const employees = (response?.data as Employee[]) || [];
   const meta = response?.meta || { total: 0 };
 
-  const checkExpiryWarning = (docs: Employee['documents']) => {
-    if (!docs) return false;
-    const now = new Date();
-    const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    
-    return docs.some(doc => {
-      if (doc.docType === 'QID' || doc.docType === 'PASSPORT') {
-        const expiry = new Date(doc.expiryDate);
-        return expiry <= thirtyDaysFromNow;
-      }
-      return false;
-    });
+  const selected = employees.find((e) => e.id === selectedId) || employees[0];
+  const name = (e: Employee) => `${e.firstName || ''} ${e.lastName || ''}`.trim();
+  const clean = (value?: string) => (value && value !== 'undefined' ? value : '');
+  const signUpUrl = `${window.location.origin}/register-employee/${user?.companyId || 'default-company-id'}`;
+  const pages = Math.max(1, Math.ceil(meta.total / 10));
+
+  const statusOf = (row: Employee) => {
+    const live = row.liveStatus;
+    if (live?.isQidExpired) return <Badge tone="rose">QID has run out</Badge>;
+    if (live?.isQidExpiring) return <Badge tone="amber">QID runs out soon</Badge>;
+    return (
+      <Badge tone={live?.tone || (row.status === 'ACTIVE' ? 'emerald' : 'slate')} dot={live?.code === 'ON_DUTY'}>
+        {live?.label || row.status || 'Active'}
+      </Badge>
+    );
   };
 
-  const columns: any[] = [
-    { 
-      header: 'Employee', 
-      accessor: (row: Employee) => {
-        const initial1 = row.firstName?.[0] || '';
-        const initial2 = row.lastName?.[0] || '';
-        const initials = (initial1 + initial2).toUpperCase() || 'EMP';
-        return (
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex-shrink-0 h-9 w-9 rounded-full bg-[#F7931E]/12 flex items-center justify-center text-[#C26D08] dark:text-[#F7931E] font-semibold text-xs overflow-hidden border border-[#F7931E]/20">
-              {row.profileImageUrl ? (
-                <img src={row.profileImageUrl} alt={`${row.firstName || ''} ${row.lastName || ''}`} className="w-full h-full object-cover" />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <div className="font-medium text-[13px] text-foreground truncate max-w-[200px]">{row.firstName || ''} {row.lastName || ''}</div>
-              <div className="text-xs text-muted-foreground truncate">{row.empCode || '-'}</div>
-            </div>
-          </div>
-        );
-      }
-    },
-    { 
-      header: 'QID Number', 
-      accessor: (row: Employee) => (
-        <span className="font-mono text-sm text-foreground">
-          {row.qidNumber && row.qidNumber !== 'undefined' ? row.qidNumber : '-'}
-        </span>
-      )
-    },
-    { 
-      header: 'Department', 
-      accessor: (row: Employee) => {
-        const dept = (row.department && row.department !== 'undefined') ? row.department : 'General';
-        const desig = (row.designation && row.designation !== 'undefined') ? row.designation : null;
-        return (
-          <div>
-            <div className="font-medium text-foreground">{dept}</div>
-            {desig && <div className="text-xs text-muted-foreground">{desig}</div>}
-          </div>
-        );
-      }
-    },
-    { 
-      header: 'Status', 
-      accessor: (row: Employee) => {
-        const live = row.liveStatus;
-        const statusLabel = live?.label || row.status || 'Active';
-        const tone = live?.tone || (row.status === 'ACTIVE' ? 'emerald' : 'slate');
+  const askDelete = (row: Employee) => {
+    if (confirm(`Delete ${name(row)}? This cannot be undone.`)) deleteMutation.mutate(row.id);
+  };
 
-        return (
-          <div className="flex flex-col gap-1 items-start">
-            <Badge 
-              tone={tone} 
-              dot={live?.code === 'ON_DUTY'}
-            >
-              {statusLabel}
-            </Badge>
-            {live?.isQidExpired && (
-              <Badge tone="rose">⚠️ QID Expired</Badge>
-            )}
-            {!live?.isQidExpired && live?.isQidExpiring && (
-              <Badge tone="amber">⏳ QID Expiring</Badge>
-            )}
-          </div>
-        );
-      }
-    },
-    {
-      header: 'Actions',
-      accessor: (row: Employee) => (
-        <div className="flex items-center gap-1.5">
-          <Link
-            to={`/employees/${row.id}`}
-            className="inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium bg-muted hover:bg-muted/80 text-foreground border border-border rounded-lg transition-colors"
-          >
-            View
-            <ChevronRight className="w-3 h-3 ml-1 text-muted-foreground" />
-          </Link>
-          <button
-            onClick={() => { setEditEmployee(row); setIsAddModalOpen(true); }}
-            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors"
-            title="Edit Employee"
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => {
-              if (confirm(`Delete ${row.firstName} ${row.lastName}? This cannot be undone.`)) {
-                deleteMutation.mutate(row.id);
-              }
-            }}
-            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
-            title="Delete Employee"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )
-    }
-  ];
+  const openEdit = (row: Employee) => { setEditEmployee(row); setIsAddModalOpen(true); };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-[16px] sm:text-[18px] font-semibold tracking-tight text-foreground">Employees</h1>
-            <Badge tone="orange">{meta.total} Total</Badge>
-          </div>
-          <p className="text-[13px] text-muted-foreground mt-0.5">Manage your workforce, documentation, and compliance.</p>
-        </div>
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto shrink-0">
-          <Select 
-            value={statusFilter} 
-            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            className="w-36 shrink-0 text-xs"
-          >
-            <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="ON_LEAVE">On Leave</option>
-            <option value="PROBATION">Probation</option>
-            <option value="TERMINATED">Terminated</option>
-            <option value="RESIGNED">Resigned</option>
-          </Select>
-          <Button 
-            variant="outline"
-            size="sm"
-            className="rounded-xl shrink-0"
-            onClick={() => {
-              const url = `${window.location.origin}/register-employee/${user?.companyId || 'default-company-id'}`;
-              navigator.clipboard.writeText(url);
-              setIsCopied(true);
-              setTimeout(() => setIsCopied(false), 2000);
-            }}
-          >
-            {isCopied ? <Check className="h-3.5 w-3.5 mr-1 text-emerald-500" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-            {isCopied ? 'Copied' : 'Link'}
-          </Button>
-          <Button 
-            variant="outline"
-            size="sm"
-            className="rounded-xl shrink-0"
-            onClick={() => {
-              const url = `${window.location.origin}/register-employee/${user?.companyId || 'default-company-id'}`;
-              window.open(url, '_blank');
-            }}
-          >
-            <Share2 className="h-3.5 w-3.5 mr-1" />
-            Open
-          </Button>
-          <Button 
-            onClick={() => setIsAddModalOpen(true)}
-            size="sm"
-            className="rounded-xl font-semibold shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1.5" />
-            Add Employee
-          </Button>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title={`${meta.total} ${meta.total === 1 ? 'person' : 'people'}`}
+        description="Search by name, code or QID number. Select a person to see the key facts."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              onClick={() => {
+                navigator.clipboard.writeText(signUpUrl);
+                setIsCopied(true);
+                setTimeout(() => setIsCopied(false), 2000);
+              }}
+            >
+              {isCopied ? <Check className="h-[18px] w-[18px]" /> : <Link2 className="h-[18px] w-[18px]" />}
+              {isCopied ? 'Link copied' : 'Copy sign-up link'}
+            </Button>
+            <Button variant="outline" size="icon" title="Open the sign-up page" aria-label="Open the sign-up page" onClick={() => window.open(signUpUrl, '_blank')}>
+              <ExternalLink className="h-[18px] w-[18px]" />
+            </Button>
+            <Button onClick={() => setIsAddModalOpen(true)}>
+              <Plus className="h-[18px] w-[18px]" /> Add a person
+            </Button>
+          </>
+        }
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SearchBox value={searchTerm} onChange={(term) => { setSearchTerm(term); setPage(1); }} placeholder="Name, code or QID number" />
+        <Choices
+          label="Show"
+          value={statusFilter}
+          onChange={(value) => { setStatusFilter(value); setPage(1); }}
+          options={[
+            { value: '', label: 'All' },
+            { value: 'ACTIVE', label: 'Working' },
+            { value: 'ON_LEAVE', label: 'On leave' },
+            { value: 'PROBATION', label: 'Trial' },
+            { value: 'RESIGNED', label: 'Resigned' },
+            { value: 'TERMINATED', label: 'Left' },
+          ]}
+        />
       </div>
 
-      <DataTable 
-        data={employees} 
-        columns={columns as any} 
-        isLoading={isLoading}
-        onSearch={(term) => { setSearchTerm(term); setPage(1); }}
-        searchPlaceholder="Search by Name, QID, or Code..."
-        serverSide={true}
-        totalRecords={meta.total}
-        currentPage={page}
-        onPageChange={setPage}
-      />
+      {isLoading ? <LoadingState /> : employees.length === 0 ? (
+        <div className="rounded-2xl bg-card">
+          <EmptyState title="No one found" action={<Button onClick={() => setIsAddModalOpen(true)}><Plus className="h-[18px] w-[18px]" /> Add a person</Button>}>
+            Try another name, or clear the filter.
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
+          <div className="overflow-hidden rounded-2xl bg-card p-2 sm:p-4">
+            <table className="w-full text-left text-sm">
+              <thead className="hidden text-xs text-muted-foreground md:table-header-group">
+                <tr className="border-b border-border">
+                  <th className="px-3 pb-2.5 font-medium">Person</th>
+                  <th className="px-3 pb-2.5 font-medium">Department</th>
+                  <th className="px-3 pb-2.5 font-medium">Right now</th>
+                  <th className="pb-2.5"><span className="sr-only">Change</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {employees.map((row) => (
+                  <tr
+                    key={row.id}
+                    onClick={() => setSelectedId(row.id)}
+                    className={cn('cursor-pointer border-b border-border last:border-b-0 hover:bg-muted/50', row.id === selected?.id && 'xl:bg-soft xl:hover:bg-soft')}
+                  >
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar name={name(row) || row.empCode} src={row.profileImageUrl} />
+                        <div className="min-w-0">
+                          <Link to={`/employees/${row.id}`} className="font-medium text-foreground hover:underline">{name(row)}</Link>
+                          <div className="text-xs text-muted-foreground">{[clean(row.designation), row.empCode].filter(Boolean).join(', ')}</div>
+                          <div className="mt-1.5 md:hidden">{statusOf(row)}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden px-3 py-3 md:table-cell">{clean(row.department) || 'General'}</td>
+                    <td className="hidden px-3 py-3 md:table-cell">{statusOf(row)}</td>
+                    <td className="w-px whitespace-nowrap py-3 pr-1 text-right">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); openEdit(row); }} title={`Edit ${name(row)}`} aria-label={`Edit ${name(row)}`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted">
+                        <Pencil className="h-[18px] w-[18px]" />
+                      </button>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); askDelete(row); }} title={`Delete ${name(row)}`} aria-label={`Delete ${name(row)}`} className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-bad-foreground hover:bg-bad xl:hidden">
+                        <Trash2 className="h-[18px] w-[18px]" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-3 pt-4 text-sm text-muted-foreground">
+              <span>Showing {(page - 1) * 10 + 1} to {Math.min(page * 10, meta.total)} of {meta.total}</span>
+              {pages > 1 && (
+                <span className="flex gap-2">
+                  <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</Button>
+                  <Button size="sm" variant="outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
+                </span>
+              )}
+            </div>
+          </div>
+
+          {selected && (
+            <aside className="hidden rounded-2xl bg-card p-6 xl:sticky xl:top-0 xl:block">
+              <div className="flex items-center gap-4">
+                <Avatar name={name(selected)} src={selected.profileImageUrl} size={64} />
+                <div className="min-w-0">
+                  <h2 className="text-xl font-medium">{name(selected)}</h2>
+                  <p className="text-xs text-muted-foreground">{[clean(selected.designation), selected.empCode].filter(Boolean).join(', ')}</p>
+                </div>
+              </div>
+              {(selected.liveStatus?.isQidExpired || selected.liveStatus?.isQidExpiring) && (
+                <div className="mt-4">
+                  <Note tone={selected.liveStatus.isQidExpired ? 'bad' : 'wait'}>
+                    {selected.liveStatus.isQidExpired ? 'The Qatar ID has run out.' : 'The Qatar ID runs out within 30 days.'}
+                  </Note>
+                </div>
+              )}
+              <KeyValues
+                className="mt-4"
+                items={[
+                  ['QID', clean(selected.qidNumber) || '-'],
+                  ['Phone', selected.phone || '-'],
+                  ['Joined', selected.joinDate ? format(new Date(selected.joinDate), 'd MMM yyyy') : '-'],
+                  ['Nationality', selected.nationality || '-'],
+                  ['Basic salary', `${Number(selected.basicSalary || 0).toLocaleString()} QAR`],
+                ]}
+              />
+              <div className="mt-4 flex flex-col gap-2.5">
+                <Link to={`/employees/${selected.id}`} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Open full record</Link>
+                <Link to="/letters" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input px-4 text-sm font-medium text-primary hover:bg-muted"><FileText className="h-[18px] w-[18px]" /> Write a letter</Link>
+                <Button
+                  variant="ghost"
+                  className="text-bad-foreground"
+                  onClick={() => askDelete(selected)}
+                >
+                  <Trash2 className="h-[18px] w-[18px]" /> Delete this person
+                </Button>
+              </div>
+            </aside>
+          )}
+        </div>
+      )}
 
       <AddEditEmployeeModal
         isOpen={isAddModalOpen}

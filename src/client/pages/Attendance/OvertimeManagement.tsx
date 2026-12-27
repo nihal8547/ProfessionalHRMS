@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { Clock, Plus, Filter, Search, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { Link } from 'react-router-dom';
 import api from '@/lib/api';
-import { DataTable, Button, Select, SearchInput } from '@/components/ui';
 import OvertimeRequestModal from './OvertimeRequestModal';
+import { Button, Choices, EmptyState, Field, IconAction, LoadingState, PageHeader, Person, SearchBox, Status, Table, inputClass } from '@/components/ui';
+
+const money = (n: number) => `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} QAR`;
 
 export default function OvertimeManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editOvertime, setEditOvertime] = useState<any>(null);
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const currentMonth = format(new Date(), 'yyyy-MM');
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [searchTerm, setSearchTerm] = useState('');
@@ -37,89 +40,6 @@ export default function OvertimeManagement() {
     return format(d, 'yyyy-MM');
   });
 
-  const columns = [
-    { 
-      header: 'Employee', 
-      accessor: (row: any) => (
-        <div>
-          <div className="font-medium text-foreground">{row.employee.firstName} {row.employee.lastName}</div>
-          <div className="text-xs text-muted-foreground">{row.employee.empCode} | {row.employee.department}</div>
-        </div>
-      )
-    },
-    { 
-      header: 'Date & Hours', 
-      accessor: (row: any) => (
-        <div>
-          <div className="text-sm font-medium">{format(new Date(row.date), 'dd MMM yyyy')}</div>
-          <div className="text-xs font-semibold text-blue-600 mt-0.5">{row.hours} Hours</div>
-        </div>
-      )
-    },
-    { 
-      header: 'Rate Type', 
-      accessor: (row: any) => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-          row.rateType === 'DAY_REGULAR' ? 'bg-muted text-foreground' : 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400'
-        }`}>
-          {row.rateType === 'DAY_REGULAR' ? 'Regular (1.25x)' : 'Night/Weekend (1.50x)'}
-        </span>
-      )
-    },
-    { 
-      header: 'Payout Amount', 
-      accessor: (row: any) => (
-        <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-          QAR {Number(row.totalAmount).toFixed(2)}
-        </span>
-      )
-    },
-    { header: 'Reason', accessor: (row: any) => <span className="text-sm text-muted-foreground">{row.reason || '-'}</span> },
-    { 
-      header: 'Status', 
-      accessor: (row: any) => {
-        const colors: any = {
-          PENDING: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-          APPROVED: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-          REJECTED: 'bg-rose-500/10 text-rose-700 dark:text-rose-400',
-          PAID_IN_PAYROLL: 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
-        };
-        return (
-          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${colors[row.status]}`}>
-            {row.status.replace(/_/g, ' ')}
-          </span>
-        );
-      }
-    },
-    { 
-      header: 'Actions',
-      accessor: (row: any) => (
-        <div className="flex items-center gap-2">
-          {row.status === 'PENDING' && (
-            <button
-              onClick={() => { setEditOvertime(row); setIsModalOpen(true); }}
-              className="inline-flex items-center p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-              title="Edit"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-          )}
-          <button
-            onClick={() => {
-              if (confirm(`Delete this overtime record? This cannot be undone.`)) {
-                deleteOvertimeMutation.mutate(row.id);
-              }
-            }}
-            className="inline-flex items-center p-1.5 text-red-500 hover:bg-red-50 rounded-md transition-colors"
-            title="Delete"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )
-    }
-  ];
-
   const filteredData = (overtimes || []).filter((row: any) => {
     const matchesSearch = 
       row.employee.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -133,65 +53,67 @@ export default function OvertimeManagement() {
     return matchesSearch && matchesStatus && matchesMonth;
   });
 
+  const waiting = (overtimes || []).filter((row: any) => row.status === 'PENDING').length;
+  const sum = (key: string) => filteredData.reduce((total: number, row: any) => total + (Number(row[key]) || 0), 0);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <Clock className="mr-2 h-6 w-6 text-primary" />
-            Overtime Management
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage and track employee overtime hours compliant with Qatar Labor Law.</p>
-        </div>
-        
-        <Button 
-          onClick={() => { setEditOvertime(null); setIsModalOpen(true); }}
-          className="shadow-sm"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Log Overtime
-        </Button>
+      <PageHeader
+        title={selectedMonth === 'ALL' ? 'Overtime' : `Overtime in ${format(new Date(`${selectedMonth}-01T00:00:00`), 'MMMM')}`}
+        description={`${Number(sum('hours').toFixed(1)).toLocaleString()} hours, ${money(sum('totalAmount'))}. ${waiting === 0 ? 'Nothing waits for an answer.' : waiting === 1 ? 'One request waits for an answer.' : `${waiting} requests wait for an answer.`}`}
+        actions={<Button onClick={() => { setEditOvertime(null); setIsModalOpen(true); }}><Plus className="h-[18px] w-[18px]" />Log overtime</Button>}
+      />
+
+      <div className="flex flex-wrap items-end gap-3">
+        <SearchBox value={searchTerm} onChange={setSearchTerm} placeholder="Name or employee code" />
+        <Field label="Month" className="w-44">
+          <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className={inputClass}>
+            <option value="ALL">All months</option>
+            {monthOptions.map((m) => <option key={m} value={m}>{format(new Date(`${m}-01T00:00:00`), 'MMMM yyyy')}</option>)}
+          </select>
+        </Field>
+        <Choices
+          label="Status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'ALL', label: 'All' },
+            { value: 'PENDING', label: waiting ? `Waiting ${waiting}` : 'Waiting' },
+            { value: 'APPROVED', label: 'Approved' },
+            { value: 'PAID_IN_PAYROLL', label: 'Paid' },
+            { value: 'REJECTED', label: 'Declined' },
+          ]}
+        />
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 mb-6">
-        <div className="flex-1 max-w-md">
-          <SearchInput
-            placeholder="Search by employee name or code..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
-          <Filter className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-          <Select
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="w-36"
-          >
-            <option value="ALL">All Months</option>
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>{m}</option>
+      {isLoading ? <LoadingState /> : (
+        <section className="rounded-2xl bg-card p-3 sm:p-4">
+          <Table minWidth={860} head={['Person', 'When', 'Rate', 'Pay', 'Reason', 'Status', '']} empty={<EmptyState title="No overtime here">Choose another month or status.</EmptyState>}>
+            {filteredData.map((row: any) => (
+              <tr key={row.id}>
+                <td><Person name={`${row.employee.firstName} ${row.employee.lastName}`} detail={`${row.employee.empCode}, ${row.employee.department}`} /></td>
+                <td><div className="whitespace-nowrap font-medium">{format(new Date(row.date), 'EEE d MMM')}</div><div className="whitespace-nowrap text-xs text-muted-foreground">{Number(row.hours)} {Number(row.hours) === 1 ? 'hour' : 'hours'}</div></td>
+                <td>{row.rateType === 'DAY_REGULAR' ? '1.25x' : '1.50x'}</td>
+                <td className="whitespace-nowrap font-medium">{money(Number(row.totalAmount))}</td>
+                <td className="max-w-[240px]">{row.reason || '-'}</td>
+                <td><Status value={row.status} label={row.status === 'REJECTED' ? 'Declined' : undefined} /></td>
+                <td className="whitespace-nowrap text-right">
+                  {row.status === 'PENDING' && (
+                    <>
+                      <Link to="/approvals"><Button variant="outline">Answer</Button></Link>
+                      <IconAction label="Edit" onClick={() => { setEditOvertime(row); setIsModalOpen(true); }}><Pencil /></IconAction>
+                    </>
+                  )}
+                  <IconAction label="Delete" danger onClick={() => { if (confirm('Delete this overtime record? This cannot be undone.')) deleteOvertimeMutation.mutate(row.id); }}><Trash2 /></IconAction>
+                </td>
+              </tr>
             ))}
-          </Select>
+          </Table>
+        </section>
+      )}
+      <p className="text-sm text-muted-foreground">Day overtime pays 1.25 times the hourly rate. Night and holiday overtime pays 1.50 times.</p>
 
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-48"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="APPROVED">Approved</option>
-            <option value="PAID_IN_PAYROLL">Paid in Payroll</option>
-            <option value="REJECTED">Rejected</option>
-          </Select>
-        </div>
-      </div>
-
-      <DataTable columns={columns} data={filteredData} isLoading={isLoading} className="border-none shadow-none" />
-
-      <OvertimeRequestModal 
+      <OvertimeRequestModal
         isOpen={isModalOpen}
         initialData={editOvertime}
         onClose={() => {

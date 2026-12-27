@@ -1,11 +1,13 @@
 import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import { COLORS, SHADOWS } from './src/theme/colors';
+import { COLORS } from './src/theme/colors';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { LeavesScreen } from './src/screens/LeavesScreen';
@@ -19,32 +21,35 @@ const Stack = createNativeStackNavigator();
 
 function MainTabs() {
   const { isManagerOrAdmin } = useAuth();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: COLORS.orange,
+        tabBarActiveTintColor: COLORS.deep,
+        tabBarActiveBackgroundColor: COLORS.soft,
         tabBarInactiveTintColor: COLORS.textMuted,
         tabBarStyle: {
           backgroundColor: COLORS.card,
           borderTopColor: COLORS.border,
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 9,
+          height: 70 + insets.bottom,
+          paddingBottom: 6 + insets.bottom,
           paddingTop: 6,
-          ...SHADOWS.card,
+          paddingHorizontal: 6,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: '600',
         },
+        tabBarItemStyle: { borderRadius: 12, overflow: 'hidden' },
         tabBarIcon: ({ color, size }) => {
           const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
             Home: 'home-outline',
             Leaves: 'calendar-outline',
-            Payslips: 'receipt-outline',
-            Approvals: 'checkmark-done-circle-outline',
+            Payslips: 'cash-outline',
+            Approvals: 'checkmark-outline',
             Profile: 'person-outline',
           };
           return <Ionicons name={icons[route.name] || 'ellipse-outline'} size={size} color={color} />;
@@ -52,10 +57,10 @@ function MainTabs() {
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Leaves" component={LeavesScreen} />
-      <Tab.Screen name="Payslips" component={PayslipsScreen} />
+      <Tab.Screen name="Leaves" component={LeavesScreen} options={{ title: 'Leave' }} />
+      <Tab.Screen name="Payslips" component={PayslipsScreen} options={{ title: 'Pay' }} />
       {isManagerOrAdmin && <Tab.Screen name="Approvals" component={ApprovalsScreen} />}
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: 'Me' }} />
     </Tab.Navigator>
   );
 }
@@ -66,7 +71,7 @@ function RootNavigator() {
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
-        <ActivityIndicator size="large" color={COLORS.orange} />
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
   }
@@ -89,8 +94,11 @@ function RootNavigator() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RootNavigator />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

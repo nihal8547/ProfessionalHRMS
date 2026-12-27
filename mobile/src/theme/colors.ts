@@ -1,62 +1,21 @@
-import { Platform } from 'react-native';
-
+/** The same colours as the web app (light theme). */
 export const COLORS = {
-  orange: '#F7931E',
-  orangeDark: '#E07A0B',
-  orangeSoft: 'rgba(247, 147, 30, 0.12)',
-  primaryDark: '#1F1F1F',
-  background: '#F4F5F7',
+  background: '#EFF4F3',
   card: '#FFFFFF',
-  text: '#111111',
-  textMuted: '#6B7280',
-  border: '#EEEEEE',
-  emerald: '#10B981',
-  emeraldSoft: 'rgba(16, 185, 129, 0.12)',
-  rose: '#EF4444',
-  roseSoft: 'rgba(239, 68, 68, 0.12)',
-  blue: '#3B82F6',
-  blueSoft: 'rgba(59, 130, 246, 0.12)',
-  indigo: '#4F46E5',
-  indigoSoft: 'rgba(79, 70, 229, 0.12)',
-  amber: '#F59E0B',
-  amberSoft: 'rgba(245, 158, 11, 0.12)',
-};
-
-export const SHADOWS = {
-  card: Platform.select({
-    ios: {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.05,
-      shadowRadius: 12,
-    },
-    android: {
-      elevation: 2,
-    },
-    default: {},
-  }),
-  elevated: Platform.select({
-    ios: {
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.1,
-      shadowRadius: 20,
-    },
-    android: {
-      elevation: 6,
-    },
-    default: {},
-  }),
-  orangeGlow: Platform.select({
-    ios: {
-      shadowColor: '#F7931E',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.28,
-      shadowRadius: 14,
-    },
-    android: {
-      elevation: 5,
-    },
-    default: {},
-  }),
+  text: '#12302F',
+  textMuted: '#4C6362',
+  border: '#D8E2E0',
+  input: '#9DB5B2',
+  primary: '#0E5558',
+  deep: '#0B3B3F',
+  onDeep: '#CFE3E1',
+  soft: '#DAECEA',
+  bar: '#2B8A86',
+  wait: '#FBEBC2',
+  waitText: '#6B4700',
+  bad: '#F8E2E9',
+  badText: '#96173F',
+  sand: '#F2E3BE',
+  lilac: '#DCD6EC',
+  lilacText: '#3B2A6B',
 };

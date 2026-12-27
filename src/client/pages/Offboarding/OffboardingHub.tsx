@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { UserMinus, CheckCircle, ShieldAlert, Plane, Edit2, Trash2 } from 'lucide-react';
-import { format } from 'date-fns';
+import { Edit2, Plus, Trash2 } from 'lucide-react';
+import { addDays, differenceInCalendarDays, format } from 'date-fns';
+import { Button, Dialog, EmptyState, Field, IconAction, LoadingState, PageHeader, Person, Status, Steps, inputClass } from '@/components/ui';
 
 export default function OffboardingHub() {
   const queryClient = useQueryClient();
@@ -46,7 +47,7 @@ export default function OffboardingHub() {
       setFormData({ employeeId: '', resignationDate: '', lastWorkingDay: '', noticePeriodDays: 30, reason: '' });
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors.map((e: any) => e.message).join(', ')) || 'Failed to submit offboarding record';
+      const msg = error.response?.data?.message || (error.response?.data?.errors && error.response.data.errors.map((e: any) => e.message).join(', ')) || 'Not saved. Please try again.';
       alert(msg);
     }
   });
@@ -103,223 +104,108 @@ export default function OffboardingHub() {
   };
 
   const handleDelete = (id: string) => {
-    if (window.confirm('Are you sure you want to delete this offboarding record?')) {
+    if (window.confirm('Delete this leaving record?')) {
       deleteMutation.mutate(id);
     }
   };
 
-  if (isLoading) return <div className="p-8 text-center">Loading offboarding hub...</div>;
+  if (isLoading) return <LoadingState />;
+
+  const leaving = records.filter((r: any) => r.status !== 'COMPLETED');
+  const closeForm = () => {
+    setIsInitiating(false);
+    setEditingId(null);
+    setFormData({ employeeId: '', resignationDate: '', lastWorkingDay: '', noticePeriodDays: 30, reason: '' });
+  };
+  const setDates = (change: Partial<typeof formData>) => {
+    const next = { ...formData, ...change };
+    if (next.resignationDate) {
+      next.lastWorkingDay = format(addDays(new Date(`${next.resignationDate}T00:00:00`), next.noticePeriodDays || 0), 'yyyy-MM-dd');
+    }
+    setFormData(next);
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground flex items-center">
-            <UserMinus className="mr-2 h-6 w-6 text-primary" />
-            Offboarding Hub
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage employee resignations, EOSB settlement, and visa cancellations.
-          </p>
-        </div>
-        <button
-          onClick={() => {
-            setIsInitiating(!isInitiating);
-            if (isInitiating) {
-              setEditingId(null);
-              setFormData({ employeeId: '', resignationDate: '', lastWorkingDay: '', noticePeriodDays: 30, reason: '' });
-            }
-          }}
-          className="flex items-center px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
-        >
-          {isInitiating ? 'Cancel' : 'Initiate Offboarding'}
-        </button>
+      <PageHeader
+        title={leaving.length === 0 ? 'Nobody is leaving' : leaving.length === 1 ? '1 person is leaving' : `${leaving.length} people are leaving`}
+        description="Each person goes through the same four steps, so nothing gets missed."
+        actions={<Button onClick={() => setIsInitiating(true)}><Plus className="h-[18px] w-[18px]" />Someone is leaving</Button>}
+      />
+
+      {records.length === 0 && <div className="rounded-2xl bg-card"><EmptyState title="No one to show">When someone resigns, add them here to start the steps.</EmptyState></div>}
+
+      <div className="space-y-4">
+        {records.map((record: any) => {
+          const done = record.status === 'COMPLETED';
+          const cleared = record.clearanceStatus === 'CLEARED';
+          const visa = record.visaCancellationStatus === 'CANCELLED';
+          const current = done ? 4 : !cleared ? 1 : !visa ? 2 : 3;
+          const days = differenceInCalendarDays(new Date(record.lastWorkingDay), new Date());
+          return (
+            <article key={record.id} className="rounded-2xl bg-card p-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <Person size={48} name={`${record.employee.firstName} ${record.employee.lastName}`} detail={[record.employee.designation, record.employee.department, record.employee.empCode].filter(Boolean).join(', ')} />
+                <div className="flex items-center gap-3">
+                  <div className="sm:text-right">
+                    <div className="font-medium">Last day {format(new Date(record.lastWorkingDay), 'd MMMM yyyy')}</div>
+                    <div className="text-sm text-muted-foreground">{done ? 'All steps done' : days > 0 ? `${days} days left` : days === 0 ? 'Today' : `${-days} days ago`}</div>
+                  </div>
+                  {done && <Status value="COMPLETED" />}
+                </div>
+              </div>
+              <Steps current={current} items={['Resignation received', 'Items returned', 'Visa cancelled', 'Final settlement']} />
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                {!done && !cleared && <Button disabled={updateStatusMutation.isPending} onClick={() => updateStatusMutation.mutate({ id: record.id, updates: { clearanceStatus: 'CLEARED' } })}>Mark items as returned</Button>}
+                {!done && !visa && <Button variant={cleared ? 'primary' : 'outline'} disabled={updateStatusMutation.isPending} onClick={() => updateStatusMutation.mutate({ id: record.id, updates: { visaCancellationStatus: 'CANCELLED' } })}>Mark visa as cancelled</Button>}
+                {!done && (
+                  <Button
+                    variant={cleared && visa ? 'primary' : 'outline'}
+                    disabled={updateStatusMutation.isPending}
+                    onClick={() => {
+                      const missing = !cleared || !visa ? 'Some steps are still open. ' : '';
+                      if (confirm(`${missing}This works out the end of service pay and closes ${record.employee.firstName}'s employee record. Continue?`)) {
+                        updateStatusMutation.mutate({ id: record.id, updates: { status: 'COMPLETED' } });
+                      }
+                    }}
+                  >
+                    Work out final settlement
+                  </Button>
+                )}
+                <span className="ml-auto flex">
+                  <IconAction label="Edit dates" onClick={() => handleEdit(record)}><Edit2 /></IconAction>
+                  <IconAction label="Delete" danger onClick={() => handleDelete(record.id)}><Trash2 /></IconAction>
+                </span>
+              </div>
+              {record.reason && <p className="mt-3 text-sm text-muted-foreground">Resigned {format(new Date(record.resignationDate), 'd MMMM yyyy')}. Reason: {record.reason}</p>}
+            </article>
+          );
+        })}
       </div>
 
       {isInitiating && (
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm border-t-4 border-t-red-500">
-          <h2 className="text-lg font-semibold mb-4 text-red-600 flex items-center">
-            <ShieldAlert className="w-5 h-5 mr-2" /> {editingId ? 'Edit Offboarding Record' : 'Start Offboarding Process'}
-          </h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">Employee</label>
-                <select 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.employeeId}
-                  onChange={(e) => setFormData({...formData, employeeId: e.target.value})}
-                  required
-                >
-                  <option value="">Select Employee...</option>
-                  {employees.map((emp: any) => (
-                    <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName} ({emp.empCode})</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Notice Period (Days)</label>
-                <input 
-                  type="number" min="0"
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.noticePeriodDays}
-                  onChange={(e) => setFormData({...formData, noticePeriodDays: Number(e.target.value)})}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Resignation Date</label>
-                <input 
-                  type="date" 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.resignationDate}
-                  onChange={(e) => setFormData({...formData, resignationDate: e.target.value})}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-1">Last Working Day</label>
-                <input 
-                  type="date" 
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.lastWorkingDay}
-                  onChange={(e) => setFormData({...formData, lastWorkingDay: e.target.value})}
-                  required
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Reason for Leaving</label>
-              <textarea 
-                className="w-full px-3 py-2 border border-input rounded-md"
-                value={formData.reason}
-                onChange={(e) => setFormData({...formData, reason: e.target.value})}
-                rows={2}
-                required
-                placeholder="e.g., Relocation, Career Growth, Personal..."
-              />
-            </div>
-            <button 
-              type="submit" 
-              disabled={submitMutation.isPending}
-              className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50"
-            >
-              {submitMutation.isPending ? 'Processing...' : 'Confirm Offboarding'}
-            </button>
+        <Dialog
+          onClose={closeForm}
+          title={editingId ? 'Edit dates and reason' : 'Someone is leaving'}
+          footer={
+            <>
+              <Button variant="outline" onClick={closeForm}>Cancel</Button>
+              <Button type="submit" form="leaving-form" isLoading={submitMutation.isPending}>{editingId ? 'Save changes' : 'Start the steps'}</Button>
+            </>
+          }
+        >
+          <form id="leaving-form" onSubmit={handleSubmit} className="grid gap-5 sm:grid-cols-2">
+            <Field label="Who?" className="sm:col-span-2"><select className={inputClass} value={formData.employeeId} onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })} required>
+              <option value="">Choose a person</option>
+              {employees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName} ({emp.empCode})</option>)}
+            </select></Field>
+            <Field label="Resignation date"><input type="date" className={inputClass} value={formData.resignationDate} onChange={(e) => setDates({ resignationDate: e.target.value })} required /></Field>
+            <Field label="Notice period in days"><input type="number" min="0" className={inputClass} value={formData.noticePeriodDays} onChange={(e) => setDates({ noticePeriodDays: Number(e.target.value) })} required /></Field>
+            <Field label="Last working day" hint="Worked out from the notice period. You can change it." className="sm:col-span-2"><input type="date" className={inputClass} value={formData.lastWorkingDay} onChange={(e) => setFormData({ ...formData, lastWorkingDay: e.target.value })} required /></Field>
+            <Field label="Reason" className="sm:col-span-2"><textarea rows={2} className={inputClass} placeholder="Relocation, career growth, personal" value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} required /></Field>
           </form>
-        </div>
+        </Dialog>
       )}
-
-      <div className="grid grid-cols-1 gap-6">
-        {records.length === 0 ? (
-          <div className="bg-card p-8 text-center rounded-xl border border-border">
-            <p className="text-muted-foreground">No employees are currently offboarding.</p>
-          </div>
-        ) : (
-          records.map((record: any) => (
-            <div key={record.id} className="bg-card rounded-xl border border-border p-6 shadow-sm">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="text-xl font-bold text-foreground">
-                    {record.employee.firstName} {record.employee.lastName} <span className="text-muted-foreground text-sm font-normal ml-2">({record.employee.empCode})</span>
-                  </h3>
-                  <div className="text-sm text-muted-foreground mt-1 flex gap-4">
-                    <span>Resigned: {format(new Date(record.resignationDate), 'MMM d, yyyy')}</span>
-                    <span>LWD: <strong className="text-foreground">{format(new Date(record.lastWorkingDay), 'MMM d, yyyy')}</strong></span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className={`px-3 py-1 rounded-full text-sm font-semibold ${
-                    record.status === 'COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                  }`}>
-                    {record.status}
-                  </div>
-                  <button 
-                    onClick={() => handleEdit(record)}
-                    className="text-muted-foreground hover:text-primary transition-colors"
-                    title="Edit"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(record.id)}
-                    className="text-muted-foreground hover:text-destructive transition-colors"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Progress Checklists */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-                
-                {/* Clearance */}
-                <div className="border border-border rounded-lg p-4 bg-muted/20">
-                  <h4 className="font-semibold text-sm mb-3 flex items-center">
-                    <CheckCircle className="w-4 h-4 mr-2" /> 1. Assets & Clearance
-                  </h4>
-                  <div className="flex justify-between items-center">
-                    <span className={`text-sm ${record.clearanceStatus === 'CLEARED' ? 'text-green-600 font-medium' : 'text-muted-foreground'}`}>
-                      {record.clearanceStatus}
-                    </span>
-                    {record.clearanceStatus === 'PENDING' && record.status !== 'COMPLETED' && (
-                      <button 
-                        onClick={() => updateStatusMutation.mutate({ id: record.id, updates: { clearanceStatus: 'CLEARED' } })}
-                        className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
-                      >
-                        Mark Cleared
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Visa Cancellation */}
-                <div className="border border-border rounded-lg p-4 bg-muted/20">
-                  <h4 className="font-semibold text-sm mb-3 flex items-center">
-                    <Plane className="w-4 h-4 mr-2" /> 2. Visa Cancellation
-                  </h4>
-                  <div className="flex justify-between items-center">
-                    <span className={`text-sm ${record.visaCancellationStatus === 'CANCELLED' ? 'text-green-600 font-medium' : 'text-muted-foreground'}`}>
-                      {record.visaCancellationStatus}
-                    </span>
-                    {record.visaCancellationStatus === 'PENDING' && record.status !== 'COMPLETED' && (
-                      <button 
-                        onClick={() => updateStatusMutation.mutate({ id: record.id, updates: { visaCancellationStatus: 'CANCELLED' } })}
-                        className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
-                      >
-                        Mark Cancelled
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Final Settlement */}
-                <div className="border border-border rounded-lg p-4 bg-muted/20 flex flex-col justify-center items-center text-center">
-                  <h4 className="font-semibold text-sm mb-2">3. EOSB Settlement</h4>
-                  {record.status === 'COMPLETED' ? (
-                    <span className="text-sm text-green-600 font-medium flex items-center">
-                      <CheckCircle className="w-4 h-4 mr-1" /> Calculated & Finalized
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        if (confirm('Completing this will auto-calculate EOSB (End of Service Benefit) and terminate the employee profile. Ensure Clearance and Visa are complete. Proceed?')) {
-                          updateStatusMutation.mutate({ id: record.id, updates: { status: 'COMPLETED' } })
-                        }
-                      }}
-                      className="w-full text-sm bg-primary text-primary-foreground px-3 py-1.5 rounded-md hover:bg-primary/90 transition-colors"
-                    >
-                      Finalize & Calculate EOSB
-                    </button>
-                  )}
-                </div>
-
-              </div>
-            </div>
-          ))
-        )}
-      </div>
     </div>
   );
 }

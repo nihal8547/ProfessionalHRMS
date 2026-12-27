@@ -1,12 +1,21 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Cpu, Wifi, WifiOff, RefreshCw, AlertCircle, Plus, Edit, Trash2 } from 'lucide-react';
+import { AlertTriangle, Fingerprint, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import api from '@/lib/api';
 import { format } from 'date-fns';
+import { toast } from '@/hooks/useToast';
 import AddDeviceModal from './AddDeviceModal';
 import PunchStreamViewer from './PunchStreamViewer';
 import DeviceHelpModal from './DeviceHelpModal';
-import { HelpCircle } from 'lucide-react';
+import { Button, Chip, EmptyState, IconAction, KeyValues, LoadingState, Note, PageHeader, Panel, textAction, type Tone } from '@/components/ui';
+
+const STATE: Record<string, [Tone, string]> = {
+  ONLINE: ['ok', 'Working'],
+  SYNCING: ['wait', 'Bringing in punches'],
+  OFFLINE: ['bad', 'Not answering'],
+  ERROR: ['bad', 'Not answering'],
+};
+const BRAND: Record<string, string> = { ZKTECO: 'ZKTeco', HIKVISION: 'Hikvision', DAHUA: 'Dahua', ANVIZ: 'Anviz', GENERIC_TCP: 'Other (TCP)' };
 
 export default function DeviceSettings() {
   const [showAddModal, setShowAddModal] = useState(false);
@@ -16,7 +25,7 @@ export default function DeviceSettings() {
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
 
-  const { data: devices = [], refetch } = useQuery({
+  const { data: devices = [], isLoading, refetch } = useQuery({
     queryKey: ['devices'],
     queryFn: async () => {
       const res = await api.get('/devices');
@@ -26,6 +35,7 @@ export default function DeviceSettings() {
 
   const activeCount = devices.filter((d: any) => d.status === 'ONLINE').length;
   const offlineCount = devices.filter((d: any) => d.status === 'OFFLINE' || d.status === 'ERROR').length;
+  const broken = devices.find((d: any) => d.status === 'OFFLINE' || d.status === 'ERROR');
   const lastSync = devices.reduce((latest: Date | null, d: any) => {
     if (!d.lastSyncAt) return latest;
     const date = new Date(d.lastSyncAt);
@@ -36,10 +46,10 @@ export default function DeviceSettings() {
     setTestingId(id);
     try {
       const res = await api.post(`/devices/${id}/test-connection`);
-      alert(res.data.message);
+      toast({ title: res.data.message, type: 'success' });
       refetch();
     } catch (error: any) {
-      alert(error.response?.data?.message || 'Connection failed');
+      toast({ title: 'The device did not answer', description: error.response?.data?.message, type: 'error' });
     } finally {
       setTestingId(null);
     }
@@ -49,263 +59,95 @@ export default function DeviceSettings() {
     setSyncingId(id);
     try {
       const res = await api.post(`/devices/${id}/sync-now`);
-      alert(res.data.message);
+      toast({ title: res.data.message, type: 'success' });
       refetch();
     } catch (error: any) {
-      alert(error.response?.data?.message || 'Sync failed');
+      toast({ title: 'No punches came in', description: error.response?.data?.message, type: 'error' });
     } finally {
       setSyncingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to delete this device?')) {
+    if (confirm('Delete this device? Punches already saved stay.')) {
       await api.delete(`/devices/${id}`);
       refetch();
     }
   };
 
   return (
-    <div className="space-y-6 max-w-5xl p-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center">
-            Biometric Devices
-            <button 
-              onClick={() => setShowHelpModal(true)}
-              className="ml-3 p-1.5 text-muted-foreground hover:text-primary bg-muted rounded-full transition-colors"
-              title="How to connect devices"
-            >
-              <HelpCircle className="w-5 h-5" />
-            </button>
-          </h1>
-          <p className="text-muted-foreground mt-1">Manage attendance devices and ADMS endpoints</p>
-        </div>
-        <button
-          onClick={() => { setEditingDevice(null); setShowAddModal(true); }}
-          className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+    <div className="space-y-6">
+      <PageHeader
+        title={devices.length ? `${activeCount} of ${devices.length} devices are working` : 'Punch devices'}
+        description={`People punch in on these. Hours reach attendance by themselves.${lastSync ? ` Last punches came in ${format(lastSync, 'd MMMM, HH:mm')}.` : ''}`}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setShowHelpModal(true)}>How to connect</Button>
+            <Button onClick={() => { setEditingDevice(null); setShowAddModal(true); }}><Plus className="mr-2 h-4 w-4" />Add a device</Button>
+          </>
+        }
+      />
+
+      {broken && (
+        <Note
+          tone="bad"
+          icon={<AlertTriangle className="h-5 w-5" />}
+          action={broken.connectionType === 'DIRECT_TCP_IP' ? <Button size="sm" variant="outline" isLoading={testingId === broken.id} onClick={() => handleTestConnection(broken.id)}>Test again</Button> : undefined}
         >
-          <Plus className="w-4 h-4 mr-2" /> Add New Device
-        </button>
-      </div>
+          <b className="font-medium text-foreground">{broken.name}</b> is not answering{offlineCount > 1 ? `, and ${offlineCount - 1} more` : ''}. Check its power and network first.
+        </Note>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-card rounded-xl border border-border p-6 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">Active Devices</p>
-            <div className="text-3xl font-bold mt-2 flex items-center">
-              {activeCount}
-              <div className="h-3 w-3 rounded-full bg-green-500 ml-3 animate-pulse"></div>
-            </div>
-          </div>
-          <Cpu className="w-10 h-10 text-primary/20" />
-        </div>
-        
-        <div className="bg-card rounded-xl border border-border p-6 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">Offline / Error</p>
-            <div className="text-3xl font-bold mt-2 text-destructive">{offlineCount}</div>
-          </div>
-          <WifiOff className="w-10 h-10 text-destructive/20" />
-        </div>
-        
-        <div className="bg-card rounded-xl border border-border p-6 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">Last Global Sync</p>
-            <div className="text-xl font-semibold mt-2">
-              {lastSync ? format(lastSync, 'dd MMM, HH:mm') : 'Never'}
-            </div>
-          </div>
-          <RefreshCw className="w-10 h-10 text-blue-500/20" />
-        </div>
-      </div>
-
-      <div className="bg-card rounded-xl border border-border overflow-hidden shadow-sm">
-        {/* Mobile Device Cards */}
-        <div className="sm:hidden divide-y divide-border">
-          {devices.map((device: any) => (
-            <div key={device.id} className="p-3.5 space-y-2.5 bg-card">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-bold text-foreground text-xs">{device.name}</div>
-                  <div className="text-[11px] text-muted-foreground">{device.brand} • {device.location}</div>
-                </div>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                  device.status === 'ONLINE' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' :
-                  device.status === 'OFFLINE' ? 'bg-muted text-muted-foreground' :
-                  device.status === 'SYNCING' ? 'bg-blue-500/10 text-blue-600 border border-blue-500/20' :
-                  'bg-rose-500/10 text-rose-600 border border-rose-500/20'
-                }`}>
-                  {device.status}
-                </span>
-              </div>
-
-              <div className="text-[11px] p-2 rounded-lg bg-muted/40 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Mode:</span>
-                  <span className="font-medium text-foreground">
-                    {device.connectionType === 'DIRECT_TCP_IP' ? 'Direct TCP/IP' : 'ADMS Push'}
+      {isLoading ? <LoadingState /> : devices.length === 0 ? (
+        <Panel><EmptyState title="No devices yet" action={<Button onClick={() => { setEditingDevice(null); setShowAddModal(true); }}>Add a device</Button>}>Connect a fingerprint or face machine and punches come in by themselves.</EmptyState></Panel>
+      ) : (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))]">
+          {devices.map((device: any) => {
+            const direct = device.connectionType === 'DIRECT_TCP_IP';
+            const [tone, text] = STATE[device.status] || ['neutral', device.status];
+            return (
+              <Panel key={device.id}>
+                <div className="flex items-start gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-soft text-soft-foreground"><Fingerprint className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium">{device.name}</p>
+                    <p className="text-sm text-muted-foreground">{device.location || BRAND[device.brand] || device.brand}</p>
+                  </div>
+                  <span className="-mr-2 -mt-1 flex">
+                    <IconAction label={`Edit ${device.name}`} onClick={() => { setEditingDevice(device); setShowAddModal(true); }}><Pencil /></IconAction>
+                    <IconAction danger label={`Delete ${device.name}`} onClick={() => handleDelete(device.id)}><Trash2 /></IconAction>
                   </span>
                 </div>
-                <div className="flex items-center justify-between font-mono">
-                  <span className="text-muted-foreground">Address/SN:</span>
-                  <span className="text-foreground">{device.connectionType === 'DIRECT_TCP_IP' ? `${device.ipAddress}:${device.port}` : device.serialNumber}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Last Sync:</span>
-                  <span className="text-foreground">{device.lastSyncAt ? format(new Date(device.lastSyncAt), 'dd MMM HH:mm') : 'Never'}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-1.5 pt-1">
-                <button 
-                  onClick={() => setShowStream(device.id)}
-                  className="text-xs font-semibold text-primary px-2.5 py-1 bg-primary/10 rounded-lg border border-primary/20"
-                >
-                  Stream
-                </button>
-                {device.connectionType === 'DIRECT_TCP_IP' && (
-                  <>
-                    <button 
-                      onClick={() => handleTestConnection(device.id)}
-                      disabled={testingId === device.id}
-                      className="text-xs font-semibold text-amber-600 px-2.5 py-1 bg-amber-500/10 rounded-lg border border-amber-500/20 disabled:opacity-50"
-                    >
-                      {testingId === device.id ? 'Testing...' : 'Test'}
-                    </button>
-                    <button 
-                      onClick={() => handleSyncLogs(device.id)}
-                      disabled={syncingId === device.id}
-                      className="text-xs font-semibold text-emerald-600 px-2.5 py-1 bg-emerald-500/10 rounded-lg border border-emerald-500/20 disabled:opacity-50"
-                    >
-                      {syncingId === device.id ? 'Syncing...' : 'Sync'}
-                    </button>
-                  </>
-                )}
-                <button 
-                  onClick={() => handleDelete(device.id)}
-                  className="p-1 text-rose-500 hover:bg-rose-50 rounded-lg border border-border"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
-          {devices.length === 0 && (
-            <div className="p-8 text-center text-muted-foreground text-xs">
-              No biometric devices configured yet.
-            </div>
-          )}
-        </div>
-
-        {/* Desktop Table View */}
-        <div className="hidden sm:block overflow-x-auto w-full scrollbar-custom" style={{ WebkitOverflowScrolling: 'touch' }}>
-          <table className="w-full min-w-[650px]">
-          <thead className="bg-muted/50 border-b border-border">
-            <tr>
-              <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Device</th>
-              <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Network / Mode</th>
-              <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</th>
-              <th className="text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Last Sync</th>
-              <th className="text-right px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {devices.map((device: any) => (
-              <tr key={device.id} className="hover:bg-muted/30">
-                <td className="px-6 py-4">
-                  <div className="font-medium">{device.name}</div>
-                  <div className="text-xs text-muted-foreground">{device.brand} • {device.location}</div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="flex items-center text-sm">
-                    {device.connectionType === 'DIRECT_TCP_IP' ? (
-                      <Wifi className="w-4 h-4 mr-2 text-blue-500" />
-                    ) : (
-                      <Cpu className="w-4 h-4 mr-2 text-purple-500" />
-                    )}
-                    {device.connectionType === 'DIRECT_TCP_IP' ? 'TCP/IP' : 'ADMS Push'}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {device.connectionType === 'DIRECT_TCP_IP' ? `${device.ipAddress}:${device.port}` : `SN: ${device.serialNumber}`}
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    device.status === 'ONLINE' ? 'bg-green-100 text-green-800' :
-                    device.status === 'OFFLINE' ? 'bg-gray-100 text-gray-800' :
-                    device.status === 'SYNCING' ? 'bg-blue-100 text-blue-800' :
-                    'bg-red-100 text-red-800'
-                  }`}>
-                    {device.status === 'ERROR' && <AlertCircle className="w-3 h-3 mr-1" />}
-                    {device.status}
-                  </span>
-                </td>
-                <td className="px-6 py-4 text-sm text-muted-foreground">
-                  {device.lastSyncAt ? format(new Date(device.lastSyncAt), 'dd MMM yyyy HH:mm') : 'Never'}
-                </td>
-                <td className="px-6 py-4 text-right space-x-2">
-                  <button 
-                    onClick={() => setShowStream(device.id)}
-                    className="text-xs font-medium text-blue-600 hover:text-blue-800 px-2 py-1 bg-blue-50 rounded"
-                  >
-                    View Stream
-                  </button>
-                  {device.connectionType === 'DIRECT_TCP_IP' && (
+                <Chip tone={tone} className="my-3">{text}</Chip>
+                <KeyValues items={[
+                  ['Make', BRAND[device.brand] || device.brand],
+                  ['Connection', direct ? 'Local network (TCP/IP)' : 'Cloud push (ADMS)'],
+                  direct ? ['Address', `${device.ipAddress}:${device.port}`] : ['Serial number', device.serialNumber],
+                  ['Last punches', device.lastSyncAt ? format(new Date(device.lastSyncAt), 'd MMM, HH:mm') : 'None yet'],
+                ]} />
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {direct && (
                     <>
-                      <button 
-                        onClick={() => handleTestConnection(device.id)}
-                        disabled={testingId === device.id}
-                        className="text-xs font-medium text-amber-600 hover:text-amber-800 px-2 py-1 bg-amber-50 rounded disabled:opacity-50"
-                      >
-                        {testingId === device.id ? 'Testing...' : 'Test'}
-                      </button>
-                      <button 
-                        onClick={() => handleSyncLogs(device.id)}
-                        disabled={syncingId === device.id}
-                        className="text-xs font-medium text-primary hover:text-primary/80 px-2 py-1 bg-primary/10 rounded disabled:opacity-50"
-                      >
-                        {syncingId === device.id ? 'Syncing...' : 'Sync'}
-                      </button>
+                      <Button size="sm" variant="outline" isLoading={syncingId === device.id} onClick={() => handleSyncLogs(device.id)}><RefreshCw className="mr-1.5 h-4 w-4" />Bring in punches</Button>
+                      <Button size="sm" variant="ghost" isLoading={testingId === device.id} onClick={() => handleTestConnection(device.id)}>Test</Button>
                     </>
                   )}
-                  <button onClick={() => { setEditingDevice(device); setShowAddModal(true); }} className="p-1.5 text-muted-foreground hover:text-foreground">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => handleDelete(device.id)} className="p-1.5 text-muted-foreground hover:text-destructive">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {devices.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">
-                  No devices configured. Click "Add New Device" to set up your first biometric machine.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                  <button type="button" className={textAction} onClick={() => setShowStream(device.id)}>Watch live</button>
+                </div>
+              </Panel>
+            );
+          })}
         </div>
-      </div>
+      )}
 
-      <AddDeviceModal 
-        isOpen={showAddModal} 
-        onClose={() => { setShowAddModal(false); setEditingDevice(null); }} 
-        onSuccess={() => refetch()} 
+      <AddDeviceModal
+        isOpen={showAddModal}
+        onClose={() => { setShowAddModal(false); setEditingDevice(null); }}
+        onSuccess={() => refetch()}
         device={editingDevice}
       />
-
-      <PunchStreamViewer 
-        deviceId={showStream} 
-        onClose={() => setShowStream(null)} 
-      />
-
-      <DeviceHelpModal 
-        isOpen={showHelpModal} 
-        onClose={() => setShowHelpModal(false)} 
-      />
+      <PunchStreamViewer deviceId={showStream} onClose={() => setShowStream(null)} />
+      <DeviceHelpModal isOpen={showHelpModal} onClose={() => setShowHelpModal(false)} />
     </div>
   );
 }

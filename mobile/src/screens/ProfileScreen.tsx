@@ -1,92 +1,49 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert, SafeAreaView } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { COLORS } from '../theme/colors';
-import { CompanyHeader } from '../components/CompanyHeader';
+import { resolveMediaUrl } from '../lib/api';
+import { Avatar, Button, Card, Row, Screen } from '../components/ui';
 
 export const ProfileScreen: React.FC = () => {
   const { user, company, logout } = useAuth();
   const emp = user?.employee;
+  const name = emp ? `${emp.firstName} ${emp.lastName}` : user?.name || user?.email || '';
 
   const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: logout },
+    Alert.alert('Sign out?', undefined, [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: logout },
     ]);
   };
 
+  const mine = [
+    ['Phone', emp?.phone],
+    ['Email', user?.email],
+    ['Department', emp?.department],
+    ['Qatar ID', emp?.qidNumber],
+    ['Role', user?.role?.replace(/_/g, ' ')],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+  const ours = [
+    ['Name', company?.nameEn],
+    ['Arabic', company?.nameAr],
+    ['CR number', company?.crNumber],
+  ].filter((row): row is [string, string] => Boolean(row[1]));
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <CompanyHeader subtitle="My Profile & Company" />
-
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Employee Details</Text>
-          <InfoRow label="Name" value={emp ? `${emp.firstName} ${emp.lastName}` : user?.name || user?.email} />
-          <InfoRow label="Email" value={user?.email} />
-          <InfoRow label="Role" value={user?.role?.replace(/_/g, ' ')} />
-          {emp?.empCode && <InfoRow label="Employee Code" value={emp.empCode} />}
-          {emp?.department && <InfoRow label="Department" value={emp.department} />}
-          {emp?.designation && <InfoRow label="Designation" value={emp.designation} />}
-          {emp?.qidNumber && <InfoRow label="QID Number" value={emp.qidNumber} />}
-          {emp?.phone && <InfoRow label="Phone" value={emp.phone} />}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Assigned Company</Text>
-          <InfoRow label="Company (EN)" value={company?.nameEn || 'Platform Workspace'} />
-          {company?.nameAr && <InfoRow label="Company (AR)" value={company.nameAr} />}
-          {company?.crNumber && <InfoRow label="CR Number" value={company.crNumber} />}
-        </View>
-
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={18} color={COLORS.rose} />
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen
+      title={name}
+      subtitle={[emp?.designation, emp?.empCode].filter(Boolean).join(', ')}
+      left={<Avatar name={name} uri={resolveMediaUrl(emp?.profileImageUrl)} size={76} />}
+    >
+      <Card title="About me">
+        {mine.map(([label, value], i) => <Row key={label} label={label} value={value} last={i === mine.length - 1} />)}
+      </Card>
+      {ours.length > 0 && (
+        <Card title="My company">
+          {ours.map(([label, value], i) => <Row key={label} label={label} value={value} last={i === ours.length - 1} />)}
+        </Card>
+      )}
+      <Button label="Sign out" icon="log-out-outline" variant="danger" onPress={handleLogout} />
+    </Screen>
   );
 };
-
-const InfoRow = ({ label, value }: { label: string; value?: string | null }) => (
-  <View style={styles.row}>
-    <Text style={styles.rowLabel}>{label}</Text>
-    <Text style={styles.rowValue}>{value || '—'}</Text>
-  </View>
-);
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  scroll: { flex: 1 },
-  content: { padding: 16, gap: 14, paddingBottom: 32 },
-  card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    gap: 10,
-  },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text, marginBottom: 4 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.background,
-  },
-  rowLabel: { fontSize: 12, color: COLORS.textMuted },
-  rowValue: { fontSize: 13, fontWeight: '600', color: COLORS.text, maxWidth: '62%', textAlign: 'right' },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: COLORS.roseSoft,
-    borderRadius: 14,
-    height: 48,
-    marginTop: 6,
-  },
-  logoutText: { fontSize: 14, fontWeight: '700', color: COLORS.rose },
-});

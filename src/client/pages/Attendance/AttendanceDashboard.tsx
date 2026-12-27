@@ -1,20 +1,18 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Calendar as CalendarIcon,
-  Clock,
-  HardDriveDownload,
-  Search,
-  Moon,
-  CheckCircle2,
-  UserX,
-  Calculator,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, RefreshCw } from "lucide-react";
+import { addDays, format, isSameDay } from "date-fns";
 import api from "@/lib/api";
-import { StatusCard } from "@/components/ui/StatusCard";
-import { DataTable } from "@/components/ui/DataTable";
+import { cn } from "@/lib/utils";
 import BiometricSyncModal from "@/components/attendance/BiometricSyncModal";
-import { format } from "date-fns";
+import { Button, Choices, EmptyState, Figures, IconAction, LoadingState, PageHeader, Person, SearchBox } from "@/components/ui";
+
+const hourOf = (d: Date) => d.getHours() + d.getMinutes() / 60;
+const lateBy = (checkIn: Date) => {
+  const minutes = checkIn.getHours() * 60 + checkIn.getMinutes() - 8 * 60;
+  return minutes > 15 ? minutes : 0;
+};
+const lateText = (m: number) => (m < 60 ? `${m} min late` : `${Math.floor(m / 60)} h ${m % 60} min late`);
 
 export default function AttendanceDashboard() {
   const [selectedDate, setSelectedDate] = useState(
@@ -24,6 +22,7 @@ export default function AttendanceDashboard() {
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
+  const [show, setShow] = useState<"ALL" | "LATE" | "OUT" | "LEAVE">("ALL");
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["attendance", selectedDate, isRamadanActive, page, searchTerm],
@@ -33,7 +32,7 @@ export default function AttendanceDashboard() {
           date: selectedDate,
           isRamadan: isRamadanActive,
           page,
-          limit: 50,
+          limit: 100,
           search: searchTerm || undefined,
         },
       });
@@ -41,193 +40,159 @@ export default function AttendanceDashboard() {
     },
   });
 
-  const attendanceData = data?.records || [];
+  const { data: employees = [] } = useQuery({
+    queryKey: ["employees"],
+    queryFn: async () => {
+      const res = await api.get("/employees?limit=1000");
+      return res.data.data;
+    },
+  });
+
+  const attendanceData: any[] = data?.records || [];
   const metrics = data?.metrics || { onTime: 0, late: 0, absent: 0, overtimeHours: 0 };
-  const pagination = data?.pagination || { total: 0, page: 1, limit: 50, totalPages: 1 };
+  const pagination = data?.pagination || { total: 0, page: 1, limit: 100, totalPages: 1 };
 
-  const columns = [
-    {
-      header: "Employee",
-      accessor: (row: any) => (
-        <div>
-          <div className="font-medium text-foreground">{row.employee?.firstName} {row.employee?.lastName}</div>
-          <div className="text-xs text-muted-foreground">{row.employee?.empCode}</div>
-        </div>
-      ),
-    },
-    {
-      header: "Check-In",
-      accessor: (row: any) =>
-        row.checkIn ? (
-          format(new Date(row.checkIn), "hh:mm a")
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-    },
-    {
-      header: "Check-Out",
-      accessor: (row: any) =>
-        row.checkOut ? (
-          format(new Date(row.checkOut), "hh:mm a")
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        ),
-    },
-    {
-      header: "Regular Hrs",
-      accessor: (row: any) => (
-        <span className="font-mono">
-          {Number(row.regularHours).toFixed(2)}h
-        </span>
-      ),
-    },
-    {
-      header: "Overtime Hrs",
-      accessor: (row: any) => (
-        <span
-          className={`font-mono ${row.overtimeHours > 0 ? "text-primary font-bold" : ""}`}
-        >
-          {Number(row.overtimeHours).toFixed(2)}h
-        </span>
-      ),
-    },
-    {
-      header: "Overtime Pay (QAR)",
-      accessor: (row: any) => (
-        <span
-          className={`font-mono ${row.overtimePay > 0 ? "text-green-600 font-bold" : ""}`}
-        >
-          {Number(row.overtimePay).toFixed(2)}
-        </span>
-      ),
-    },
-    {
-      header: "Status",
-      accessor: (row: any) => {
-        if (!row.checkIn)
-          return (
-            <span className="px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-800">
-              ABSENT
-            </span>
-          );
-        
-        const checkInHour = new Date(row.checkIn).getHours();
-        const checkInMinute = new Date(row.checkIn).getMinutes();
-        const isLate = checkInHour > 8 || (checkInHour === 8 && checkInMinute > 15);
+  const day = new Date(`${selectedDate}T00:00:00`);
+  const now = new Date();
+  const isToday = isSameDay(day, now);
 
-        if (isLate)
-          return (
-            <span className="px-2 py-1 rounded text-xs font-medium bg-yellow-100 text-yellow-800">
-              LATE
-            </span>
-          );
-        return (
-          <span className="px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
-            ON TIME
-          </span>
-        );
-      },
-    },
-  ];
+  const rows = useMemo(() => {
+    const punched = new Map(attendanceData.map((r) => [r.employee?.id, r]));
+    const term = searchTerm.trim().toLowerCase();
+    // The daily list holds only people with a punch, so add everyone else from the employee list.
+    const rest = pagination.totalPages > 1 ? [] : employees.filter((e: any) =>
+      !punched.has(e.id) &&
+      !["TERMINATED", "RESIGNED"].includes(e.status) &&
+      (!term || `${e.firstName} ${e.lastName} ${e.empCode}`.toLowerCase().includes(term))
+    );
+    return [
+      ...attendanceData.map((r) => ({
+        person: r.employee,
+        record: r,
+        state: !r.checkIn ? "OUT" : lateBy(new Date(r.checkIn)) ? "LATE" : "IN",
+      })),
+      ...rest.map((e: any) => ({ person: e, record: null, state: e.status === "ON_LEAVE" ? "LEAVE" : "OUT" })),
+    ];
+  }, [attendanceData, employees, searchTerm, pagination.totalPages]);
+
+  const count = (state: string) => rows.filter((r) => r.state === state).length;
+  const shown = rows.filter((r) => show === "ALL" || r.state === show);
+
+  // The ruler covers the earliest punch to the latest one, and at least 06:00 to 18:00.
+  const hours = attendanceData.flatMap((r) => [r.checkIn, r.checkOut].filter(Boolean).map((t: string) => hourOf(new Date(t))));
+  const from = Math.max(0, Math.floor(Math.min(6, ...hours)));
+  const to = Math.min(24, Math.ceil(Math.max(18, ...hours, isToday ? hourOf(now) : 0)));
+  const at = (h: number) => ((h - from) / (to - from)) * 100;
+  const ticks = Array.from({ length: Math.ceil((to - from) / 2) }, (_, i) => from + i * 2);
+  const move = (days: number) => { setSelectedDate(format(addDays(day, days), "yyyy-MM-dd")); setPage(1); };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3.5">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Attendance & Shifts
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Manage daily logs and track exact working hours.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          {/* Ramadan Toggle */}
-          <div className="flex items-center space-x-2 bg-card border border-border px-2.5 py-1.5 rounded-lg shadow-xs text-xs">
-            <Moon
-              className={`h-3.5 w-3.5 ${isRamadanActive ? "text-primary" : "text-muted-foreground"}`}
-            />
-            <label className="font-medium cursor-pointer flex items-center">
-              <span className="mr-1.5">Ramadan</span>
-              <div className="relative inline-block w-8 align-middle select-none transition duration-200 ease-in">
-                <input
-                  type="checkbox"
-                  checked={isRamadanActive}
-                  onChange={(e) => setIsRamadanActive(e.target.checked)}
-                  className="toggle-checkbox absolute block w-4 h-4 rounded-full bg-white border-2 appearance-none cursor-pointer border-gray-300 checked:right-0 checked:border-primary transition-all"
-                  style={{ right: isRamadanActive ? "0" : "50%" }}
-                />
-                <div
-                  className={`toggle-label block overflow-hidden h-4 rounded-full ${isRamadanActive ? "bg-primary/50" : "bg-muted"}`}
-                ></div>
-              </div>
-            </label>
-          </div>
-
-          <div className="flex items-center bg-card border border-border px-2.5 py-1.5 rounded-lg shadow-xs text-xs">
-            <CalendarIcon className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="bg-transparent text-xs font-medium focus:outline-none"
-            />
-          </div>
-
-          <button
-            onClick={() => setIsSyncModalOpen(true)}
-            className="flex items-center px-3 py-1.5 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors shadow-xs text-xs font-semibold"
-          >
-            <HardDriveDownload className="h-3.5 w-3.5 mr-1.5" />
-            Sync Device
-          </button>
-        </div>
-      </div>
-
-      {/* Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatusCard
-          title="On Time"
-          value={metrics.onTime}
-          icon={CheckCircle2}
-          variant="success"
-        />
-        <StatusCard
-          title="Late Arrivals"
-          value={metrics.late}
-          icon={Clock}
-          variant="warning"
-        />
-        <StatusCard
-          title="Absent"
-          value={metrics.absent}
-          icon={UserX}
-          variant="danger"
-        />
-        <StatusCard
-          title="Total Overtime (Hrs)"
-          value={metrics.overtimeHours.toFixed(1)}
-          icon={Calculator}
-          variant="primary"
-        />
-      </div>
-
-      <DataTable
-        data={attendanceData}
-        columns={columns}
-        isLoading={isLoading}
-        searchPlaceholder="Filter by Employee or Code..."
-        onSearch={(term) => {
-          setSearchTerm(term);
-          setPage(1);
-        }}
-        serverSide={true}
-        totalRecords={pagination.total}
-        currentPage={pagination.page}
-        onPageChange={setPage}
-        emptyMessage={`No attendance records found for ${selectedDate}. Check your filter or click 'Sync Device'.`}
+      <PageHeader
+        title={`${metrics.presentCount ?? attendanceData.length} of ${metrics.totalScheduled ?? employees.length} ${isToday ? "are in" : "came in"}`}
+        description={`${format(day, "EEEE, d MMMM")}${isToday ? `, ${format(now, "HH:mm")}` : ""}. Each bar shows when a person came in and left.`}
+        actions={<Button onClick={() => setIsSyncModalOpen(true)}><RefreshCw className="h-[18px] w-[18px]" />Bring in punches</Button>}
       />
+
+      <Figures
+        items={[
+          { value: count("IN"), label: "came on time" },
+          { value: count("LATE"), label: "came late" },
+          { value: count("OUT"), label: isToday ? "have not punched in" : "did not punch in", bad: count("OUT") > 0 },
+          { value: `${Number(metrics.overtimeHours || 0).toFixed(1)} h`, label: isToday ? "overtime so far" : "overtime" },
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Choices
+          label="Show"
+          value={show}
+          onChange={setShow}
+          options={[
+            { value: "ALL", label: "Everyone" },
+            { value: "LATE", label: `Late ${count("LATE")}` },
+            { value: "OUT", label: `Not in ${count("OUT")}` },
+            { value: "LEAVE", label: `On leave ${count("LEAVE")}` },
+          ]}
+        />
+        <SearchBox value={searchTerm} onChange={(term) => { setSearchTerm(term); setPage(1); }} placeholder="Name or employee code" className="max-w-[300px]" />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Button variant={isRamadanActive ? "secondary" : "ghost"} aria-pressed={isRamadanActive} onClick={() => setIsRamadanActive(!isRamadanActive)}>
+            <Moon className="h-[18px] w-[18px]" />{isRamadanActive ? "Ramadan hours on" : "Ramadan hours"}
+          </Button>
+          <IconAction label="Day before" onClick={() => move(-1)}><ChevronLeft /></IconAction>
+          <input type="date" aria-label="Day" value={selectedDate} onChange={(e) => e.target.value && setSelectedDate(e.target.value)} className="min-h-[46px] rounded-lg border border-input bg-card px-3 text-sm" />
+          <IconAction label="Day after" onClick={() => move(1)}><ChevronRight /></IconAction>
+        </div>
+      </div>
+
+      {isLoading ? <LoadingState /> : (
+        <section className="rounded-2xl bg-card px-4 py-5 sm:px-6">
+          {shown.length === 0 ? (
+            <EmptyState title="Nobody to show">Choose another day or clear the search.</EmptyState>
+          ) : (
+            <>
+              <div aria-hidden="true" className="ml-[204px] hidden h-7 text-sm text-muted-foreground md:block">
+                <div className="relative">
+                  {ticks.map((h) => <span key={h} className="absolute" style={{ left: `${at(h)}%` }}>{String(h).padStart(2, "0")}:00</span>)}
+                </div>
+              </div>
+              <ul>
+                {shown.map(({ person, record, state }) => {
+                  const start = record?.checkIn ? new Date(record.checkIn) : null;
+                  const end = record?.checkOut ? new Date(record.checkOut) : null;
+                  const late = start ? lateBy(start) : 0;
+                  const overtime = Number(record?.overtimeHours) || 0;
+                  const worked = (Number(record?.regularHours) || 0) + overtime;
+                  const left = start ? at(hourOf(start)) : 0;
+                  const right = end ? (isSameDay(start!, end) ? at(hourOf(end)) : 100) : isToday ? at(hourOf(now)) : left;
+                  const text = start && [
+                    end ? `${format(start, "HH:mm")} to ${format(end, "HH:mm")}` : format(start, "HH:mm"),
+                    !end && (isToday ? "still here" : "no punch out"),
+                    late ? lateText(late) : end && worked > 0 && `${Number(worked.toFixed(1))} h`,
+                    overtime > 0 && `${Number(overtime.toFixed(1))} h overtime`,
+                    Number(record.overtimePay) > 0 && `${Number(record.overtimePay).toFixed(2)} QAR`,
+                  ].filter(Boolean).join(", ");
+                  return (
+                    <li key={record?.id || person?.id} className="flex flex-col gap-2 border-b border-border py-2.5 last:border-b-0 md:flex-row md:items-center md:gap-4">
+                      <div className="shrink-0 md:w-[188px]"><Person name={`${person?.firstName} ${person?.lastName}`} detail={`${person?.department || "General"}, ${person?.empCode}`} /></div>
+                      {start ? (
+                        <div className="relative h-9 min-w-0 flex-1 rounded-lg bg-muted">
+                          {ticks.slice(1).map((h) => <span key={h} className="absolute inset-y-0 w-px bg-border" style={{ left: `${at(h)}%` }} />)}
+                          <div
+                            title={text || undefined}
+                            className={cn("absolute inset-y-1 rounded-md", late ? "bg-ochre-400" : "bg-primary")}
+                            style={{ left: `${left}%`, width: `${Math.max(1, right - left)}%` }}
+                          />
+                          <span
+                            className={cn("absolute inset-y-0 flex items-center whitespace-nowrap px-3 text-sm font-medium", right - left < 42 ? "text-foreground" : late ? "text-[#2B1D00]" : "text-primary-foreground")}
+                            style={right - left < 42 ? (right < 55 ? { left: `${right}%` } : { right: `${100 - left}%` }) : { left: `${left}%` }}
+                          >
+                            {text}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className={cn("flex h-9 min-w-0 flex-1 items-center rounded-lg px-3 text-sm", state === "LEAVE" ? "bg-muted text-muted-foreground" : "bg-bad text-bad-foreground")}>
+                          {state === "LEAVE" ? "On leave" : <>No punch{isToday ? " today" : ""}{person?.phone ? `. Call ${person.phone}` : ""}</>}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-4 text-sm text-muted-foreground">
+              <span>Page {pagination.page} of {pagination.totalPages}, {pagination.total} people</span>
+              <span className="flex gap-2">
+                <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</Button>
+                <Button variant="outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+              </span>
+            </div>
+          )}
+        </section>
+      )}
 
       <BiometricSyncModal
         isOpen={isSyncModalOpen}

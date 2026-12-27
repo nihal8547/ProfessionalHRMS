@@ -92,9 +92,9 @@ export function DataTable<T>({
   const middleColumns = columns.slice(1, isLastColAction ? columns.length - 1 : columns.length);
 
   return (
-    <div className={cn('bg-card rounded-2xl border border-border shadow-[0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col', className)}>
+    <div className={cn('bg-card rounded-2xl overflow-hidden flex flex-col', className)}>
       {/* Search & Mobile View Switcher Toolbar */}
-      <div className="p-3 sm:p-4 border-b border-border bg-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+      <div className="p-4 sm:px-5 bg-card flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         {onSearch ? (
           <div className="w-full sm:max-w-md">
             <SearchInput 
@@ -109,13 +109,13 @@ export function DataTable<T>({
 
         {/* Mobile View Toggle Switch (Cards vs Table) */}
         <div className="flex sm:hidden items-center justify-end gap-1.5 self-end">
-          <span className="text-[11px] text-muted-foreground font-medium">View:</span>
+          <span className="text-xs text-muted-foreground font-medium">View:</span>
           <div className="inline-flex rounded-lg border border-border p-0.5 bg-muted/40">
             <button
               type="button"
               onClick={() => setMobileViewMode('cards')}
               className={cn(
-                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all',
+                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-all',
                 mobileViewMode === 'cards'
                   ? 'bg-card text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -128,7 +128,7 @@ export function DataTable<T>({
               type="button"
               onClick={() => setMobileViewMode('table')}
               className={cn(
-                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all',
+                'inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition-all',
                 mobileViewMode === 'table'
                   ? 'bg-card text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -173,7 +173,7 @@ export function DataTable<T>({
                     <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/40 text-xs">
                       {middleColumns.map((col, idx) => (
                         <div key={idx} className="space-y-0.5">
-                          <p className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider">
+                          <p className="text-xs font-semibold text-muted-foreground">
                             {col.header}
                           </p>
                           <div className="text-xs text-foreground font-medium truncate">
@@ -206,19 +206,19 @@ export function DataTable<T>({
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {/* Horizontal Swipe Hint for Mobile */}
-            <div className="sm:hidden px-3 py-1.5 bg-muted/40 border-b border-border/50 text-[11px] text-muted-foreground flex items-center justify-between">
+            <div className="sm:hidden px-3 py-1.5 bg-muted/40 border-b border-border/50 text-xs text-muted-foreground flex items-center justify-between">
               <span>Scroll sideways for more details</span>
-              <ArrowRight className="h-3 w-3 text-muted-foreground animate-pulse" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground" />
             </div>
 
             <table className="w-full text-left border-collapse whitespace-nowrap min-w-[650px]">
-              <thead className="bg-muted/60 border-b border-border">
+              <thead className="border-b border-border">
                 <tr>
                   {columns.map((col, idx) => (
                     <th
                       key={idx}
                       className={cn(
-                        'px-4 sm:px-5 py-3.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider',
+                        'px-4 sm:px-5 py-3.5 text-xs font-semibold text-muted-foreground ',
                         col.className
                       )}
                     >
@@ -229,12 +229,12 @@ export function DataTable<T>({
               </thead>
               <tbody className="divide-y divide-border/70">
                 {data.map((item) => (
-                  <tr key={keyExtractor(item)} className="hover:bg-[#F7931E]/[0.04] dark:hover:bg-muted/40 transition-colors">
+                  <tr key={keyExtractor(item)} className="hover:bg-muted/40 transition-colors">
                     {columns.map((col, colIndex) => (
                       <td
                         key={colIndex}
                         className={cn(
-                          'px-4 sm:px-5 py-3.5 text-[13px] text-foreground',
+                          'px-4 sm:px-5 py-3 text-sm text-foreground',
                           col.className
                         )}
                       >
@@ -263,7 +263,7 @@ export function DataTable<T>({
               size="sm" 
               disabled={currentPage <= 1}
               onClick={() => onPageChange?.(currentPage - 1)}
-              className="text-xs min-h-[38px] px-3 active:scale-95"
+              className="text-xs min-h-[38px] px-3"
             >
               <ChevronLeft className="h-4 w-4 mr-1" /> Previous
             </Button>
@@ -275,7 +275,7 @@ export function DataTable<T>({
               size="sm" 
               disabled={currentPage >= totalPages}
               onClick={() => onPageChange?.(currentPage + 1)}
-              className="text-xs min-h-[38px] px-3 active:scale-95"
+              className="text-xs min-h-[38px] px-3"
             >
               Next <ChevronRight className="h-4 w-4 ml-1" />
             </Button>

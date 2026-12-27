@@ -1,8 +1,8 @@
-import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { X, CheckCircle2, Clock, Terminal } from 'lucide-react';
+import { X } from 'lucide-react';
 import api from '@/lib/api';
 import { format } from 'date-fns';
+import { Chip, EmptyState, IconAction, LoadingState, plain } from '@/components/ui';
 
 interface Props {
   deviceId: string | null;
@@ -24,51 +24,30 @@ export default function PunchStreamViewer({ deviceId, onClose }: Props) {
   if (!deviceId) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-background border-l shadow-2xl flex flex-col animate-in slide-in-from-right-full duration-300">
-      <div className="flex items-center justify-between p-4 border-b bg-muted/30">
-        <div className="flex items-center">
-          <Terminal className="w-5 h-5 mr-2 text-primary" />
-          <h2 className="font-semibold">Live Punch Stream</h2>
+    <div className="fixed inset-y-0 right-0 z-50 !m-0 flex w-full max-w-md flex-col bg-card shadow-2xl" role="dialog" aria-label="Live punches">
+      <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-5">
+        <div>
+          <h2 className="text-xl font-medium">Live punches</h2>
+          <p className="text-sm text-muted-foreground">New ones show up every 5 seconds.</p>
         </div>
-        <button onClick={onClose} className="p-2 rounded-full hover:bg-muted">
-          <X className="w-5 h-5" />
-        </button>
+        <IconAction label="Close" onClick={onClose}><X /></IconAction>
       </div>
-
-      <div className="flex-1 overflow-y-auto p-4 bg-black text-green-500 font-mono text-xs">
-        {isLoading ? (
-          <div className="animate-pulse">Waiting for punch stream...</div>
-        ) : logs.length === 0 ? (
-          <div className="text-gray-500">No recent logs found on this device.</div>
+      <div className="flex-1 overflow-y-auto px-6 pb-6">
+        {isLoading ? <LoadingState /> : logs.length === 0 ? (
+          <EmptyState title="No punches yet">Ask someone to punch on the device, then look here.</EmptyState>
         ) : (
-          <div className="space-y-2">
+          <ul className="divide-y divide-border">
             {logs.map((log: any) => (
-              <div key={log.id} className="flex flex-col border-b border-green-900/50 pb-2">
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-green-300">[{format(new Date(log.timestamp), 'yyyy-MM-dd HH:mm:ss')}]</span>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] ${log.isProcessed ? 'bg-green-900 text-green-300' : 'bg-yellow-900 text-yellow-300'}`}>
-                    {log.isProcessed ? 'PROCESSED' : 'PENDING'}
-                  </span>
+              <li key={log.id} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="font-medium">{log.employee ? `${log.employee.firstName} ${log.employee.lastName}` : `Unknown person, device ID ${log.deviceUserId}`}</p>
+                  <p className="text-muted-foreground">{plain(log.punchType)}, {format(new Date(log.timestamp), 'd MMM, HH:mm:ss')}</p>
                 </div>
-                <div className="flex justify-between items-center pl-2 border-l border-green-800">
-                  <div className="flex space-x-4">
-                    <span>
-                      <span className="text-green-700">USER:</span> {log.deviceUserId} 
-                      {log.employee && <span className="text-gray-400"> ({log.employee.firstName} {log.employee.lastName})</span>}
-                    </span>
-                    <span>
-                      <span className="text-green-700">TYPE:</span> {log.punchType}
-                    </span>
-                  </div>
-                </div>
-              </div>
+                <Chip tone={log.isProcessed ? 'ok' : 'wait'}>{log.isProcessed ? 'Counted' : 'Waiting'}</Chip>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </div>
-      
-      <div className="p-3 border-t bg-black text-gray-500 text-[10px] text-center border-t-gray-800">
-        Auto-refreshing every 5 seconds
       </div>
     </div>
   );
