@@ -6,6 +6,8 @@ import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import { AppError } from '../middlewares/error.middleware';
 import { EmailService } from '../services/email.service';
+import { SaasService } from '../services/saas.service';
+import { logger } from '../utils/logger';
 
 
 
@@ -37,7 +39,7 @@ export class AuthController {
       });
 
       if (superAdmin && superAdmin.isActive) {
-        const isValid = await bcrypt.compare(password, superAdmin.password);
+        const isValid = !SaasService.isPublicAdminPassword(password) && await bcrypt.compare(password, superAdmin.password);
         if (isValid) {
           const accessToken = jwt.sign(
             { id: superAdmin.id, role: 'SUPER_ADMIN', companyId: 'PLATFORM_SUPER_ADMIN', isSuperAdmin: true },
@@ -358,104 +360,69 @@ export class AuthController {
       }
       const cleanEmail = email.toLowerCase().trim();
 
-      // Look up in User table or SuperAdmin table
-      const user = await prisma.user.findFirst({
-        where: { email: { equals: cleanEmail, mode: 'insensitive' } },
-        include: { company: true }
-      });
-
-      const superAdmin = !user ? await prisma.superAdmin.findFirst({
-        where: { email: { equals: cleanEmail, mode: 'insensitive' } }
-      }) : null;
-
-      if (!user && !superAdmin) {
-        // For security, return friendly success message
-        return res.status(200).json({
-          success: true,
-          message: 'If this email is registered in Alfa HRMS, password reset instructions have been generated.'
-        });
-      }
-
-      const targetId = user ? user.id : superAdmin!.id;
-      const targetPasswordHash = user ? user.password : superAdmin!.password;
-      const targetName = user ? (user.name || user.email) : superAdmin!.name;
-      const isSuper = !user;
-
-      // Secure single-use token tied to current password hash
-      const resetSecret = env.JWT_ACCESS_SECRET + '_' + targetPasswordHash;
-      const resetToken = jwt.sign(
-        { id: targetId, email: cleanEmail, isSuper },
-        resetSecret,
-        { expiresIn: '1h' }
-      );
-
-      const forwardedProto = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers['x-forwarded-host'] || req.get('host') || 'hrms.webbea.qa';
-      const origin = `${forwardedProto}://${host}`;
-      const resetLink = `${origin}/reset-password?token=${resetToken}&email=${encodeURIComponent(cleanEmail)}`;
-
-      let emailSent = false;
-      let emailError: string | null = null;
-      if (user && user.companyId) {
-        try {
-          const emailSubject = 'Password Reset Request - Alfa HRMS';
-          const emailHtml = `
-            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;">
-              <div style="margin-bottom: 20px; text-align: center;">
-                <h2 style="color: #1e293b; margin: 0; font-size: 22px;">Alfa HRMS</h2>
-                <p style="color: #64748b; font-size: 13px; margin-top: 4px;">Qatar Corporate Human Resources & Payroll ERP</p>
-              </div>
-              <div style="padding: 20px 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9;">
-                <p style="color: #334155; font-size: 15px; margin: 0 0 16px;">Hello <strong>${targetName}</strong>,</p>
-                <p style="color: #334155; font-size: 14px; line-height: 1.6; margin: 0 0 20px;">
-                  We received a request to reset your password for your Alfa HRMS account. Click the button below to choose a new password:
-                </p>
-                <div style="text-align: center; margin: 28px 0;">
-                  <a href="${resetLink}" style="background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 28px; font-size: 14px; font-weight: 600; border-radius: 8px; display: inline-block;">
-                    Reset Password
-                  </a>
-                </div>
-                <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 20px 0 0;">
-                  This link will expire in <strong>1 hour</strong>. If you did not request a password reset, you can safely ignore this email; your password will remain unchanged.
-                </p>
-                <p style="color: #94a3b8; font-size: 11px; word-break: break-all; margin-top: 16px;">
-                  If the button above does not work, copy and paste this link into your browser:<br />
-                  <a href="${resetLink}" style="color: #2563eb;">${resetLink}</a>
-                </p>
-              </div>
-              <div style="margin-top: 20px; text-align: center; font-size: 11px; color: #94a3b8;">
-                State of Qatar • Protected by Enterprise Grade Security
-              </div>
-            </div>
-          `;
-          const result = await EmailService.sendEmail(user.companyId, cleanEmail, emailSubject, emailHtml);
-          if (result && result.success) {
-            emailSent = true;
-          } else {
-            emailError = result?.error || 'Email could not be delivered';
-          }
-        } catch (e: any) {
-          emailError = e.message;
-        }
-      }
-
-      console.log(`[ForgotPassword] Reset link for ${cleanEmail}: ${resetLink}`);
-
-      return res.status(200).json({
+      // The answer is the same for every email, so it never shows who has an account.
+      // The link goes only to the mailbox: never into this response or the logs.
+      res.status(200).json({
         success: true,
-        message: emailSent 
-          ? 'Password reset instructions have been emailed to your address.' 
-          : 'Password reset link has been prepared.',
-        data: {
-          emailSent,
-          email: cleanEmail,
-          resetToken,
-          resetUrl: resetLink,
-          smtpConfigured: emailSent
-        }
+        message: 'If this email has an account, a reset link is on its way. No email after a few minutes? Ask your HR admin to set a new password for you.'
       });
+
+      AuthController.emailResetLink(cleanEmail).catch((err) => logger.error('[ForgotPassword] Could not send the reset email:', err));
     } catch (error) {
       next(error);
+    }
+  }
+
+  private static async emailResetLink(cleanEmail: string) {
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: cleanEmail, mode: 'insensitive' } }
+    });
+    if (!user) return;
+
+    const targetName = user.name || user.email;
+
+    // Single-use: the secret changes as soon as the password does
+    const resetToken = jwt.sign(
+      { id: user.id, email: cleanEmail },
+      env.JWT_ACCESS_SECRET + '_' + user.password,
+      { expiresIn: '1h' }
+    );
+    // Built from our own address, not from request headers that a caller can change
+    const resetLink = `${env.APP_URL.replace(/\/+$/, '')}/reset-password?token=${resetToken}&email=${encodeURIComponent(cleanEmail)}`;
+
+    const emailSubject = 'Password Reset Request - Alfa HRMS';
+    const emailHtml = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;">
+        <div style="margin-bottom: 20px; text-align: center;">
+          <h2 style="color: #1e293b; margin: 0; font-size: 22px;">Alfa HRMS</h2>
+          <p style="color: #64748b; font-size: 13px; margin-top: 4px;">Qatar Corporate Human Resources & Payroll ERP</p>
+        </div>
+        <div style="padding: 20px 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9;">
+          <p style="color: #334155; font-size: 15px; margin: 0 0 16px;">Hello <strong>${targetName}</strong>,</p>
+          <p style="color: #334155; font-size: 14px; line-height: 1.6; margin: 0 0 20px;">
+            We received a request to reset your password for your Alfa HRMS account. Click the button below to choose a new password:
+          </p>
+          <div style="text-align: center; margin: 28px 0;">
+            <a href="${resetLink}" style="background-color: #2563eb; color: #ffffff; text-decoration: none; padding: 12px 28px; font-size: 14px; font-weight: 600; border-radius: 8px; display: inline-block;">
+              Reset Password
+            </a>
+          </div>
+          <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 20px 0 0;">
+            This link will expire in <strong>1 hour</strong>. If you did not request a password reset, you can safely ignore this email; your password will remain unchanged.
+          </p>
+          <p style="color: #94a3b8; font-size: 11px; word-break: break-all; margin-top: 16px;">
+            If the button above does not work, copy and paste this link into your browser:<br />
+            <a href="${resetLink}" style="color: #2563eb;">${resetLink}</a>
+          </p>
+        </div>
+        <div style="margin-top: 20px; text-align: center; font-size: 11px; color: #94a3b8;">
+          State of Qatar • Protected by Enterprise Grade Security
+        </div>
+      </div>
+    `;
+    const result = await EmailService.sendEmail(user.companyId, cleanEmail, emailSubject, emailHtml);
+    if (!result.success) {
+      logger.warn(`[ForgotPassword] Reset email not sent for company ${user.companyId}: ${result.error}`);
     }
   }
 
@@ -475,16 +442,12 @@ export class AuthController {
       const user = await prisma.user.findFirst({
         where: { email: { equals: cleanEmail, mode: 'insensitive' } }
       });
-      const superAdmin = !user ? await prisma.superAdmin.findFirst({
-        where: { email: { equals: cleanEmail, mode: 'insensitive' } }
-      }) : null;
 
-      if (!user && !superAdmin) {
-        throw new AppError('Invalid or expired reset token', 400);
+      if (!user) {
+        throw new AppError('Invalid or expired password reset link. Please request a new one.', 400);
       }
 
-      const currentHash = user ? user.password : superAdmin!.password;
-      const resetSecret = env.JWT_ACCESS_SECRET + '_' + currentHash;
+      const resetSecret = env.JWT_ACCESS_SECRET + '_' + user.password;
 
       let decoded: any;
       try {
@@ -499,17 +462,10 @@ export class AuthController {
 
       const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-      if (user) {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { password: hashedPassword }
-        });
-      } else if (superAdmin) {
-        await prisma.superAdmin.update({
-          where: { id: superAdmin.id },
-          data: { password: hashedPassword }
-        });
-      }
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { password: hashedPassword }
+      });
 
       return res.status(200).json({
         success: true,
