@@ -1,3 +1,4 @@
+import { qatarDay } from '../lib/qatar-time';
 import { prisma } from '../lib/prisma';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { startOfDay, endOfDay, addDays } from 'date-fns';
@@ -59,7 +60,7 @@ export class EmployeeStatusService {
     const attendanceRecords = await prisma.attendanceRecord.findMany({
       where: {
         employeeId: { in: employeeIds },
-        date: { gte: todayStart, lte: todayEnd },
+        date: qatarDay(),
       }
     });
     const attendanceMap = new Map();

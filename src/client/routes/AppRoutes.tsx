@@ -7,6 +7,9 @@ import MainLayout from '@/components/layout/MainLayout';
 const EmployeeList = React.lazy(() => import('@/pages/Employees/EmployeeList'));
 const MonthlyPayroll = React.lazy(() => import('@/pages/Payroll/MonthlyPayroll'));
 const AttendanceDashboard = React.lazy(() => import('@/pages/Attendance/AttendanceDashboard'));
+const QrCodePage = React.lazy(() => import('@/pages/Attendance/QrCodePage'));
+const QrGateScreen = React.lazy(() => import('@/pages/Attendance/QrGateScreen'));
+const WorkPlaces = React.lazy(() => import('@/pages/Settings/WorkPlaces'));
 const TimesheetList = React.lazy(() => import('@/pages/Attendance/TimesheetList'));
 const DutyScheduler = React.lazy(() => import('@/pages/Attendance/DutyScheduler'));
 const OvertimeManagement = React.lazy(() => import('@/pages/Attendance/OvertimeManagement'));
@@ -100,6 +103,12 @@ export const AppRoutes = () => {
       <Route path="/apply/:companyId" element={<PublicApplicationPage />} />
       <Route path="/register-employee/:companyId" element={<EmployeeRegistration />} />
       
+      {/* The QR code alone on a full page, without the menus */}
+      <Route path="/attendance/qr/:placeId" element={
+        <ProtectedRoute requiredModule="attendance" requiredAction="approve"><QrCodePage /></ProtectedRoute>
+      } />
+      <Route path="/qr-screen" element={<QrGateScreen />} />
+
       <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
         <Route index element={<IndexRoute />} />
         
@@ -270,6 +279,7 @@ export const AppRoutes = () => {
           <Route path="users" element={<UsersSettings />} />
           <Route path="email" element={<EmailSettings />} />
           <Route path="devices" element={<DeviceSettings />} />
+          <Route path="work-places" element={<WorkPlaces />} />
         </Route>
         
         <Route path="approvals" element={

@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Moon, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Moon, QrCode, RefreshCw } from "lucide-react";
 import { addDays, format, isSameDay } from "date-fns";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 import BiometricSyncModal from "@/components/attendance/BiometricSyncModal";
+import QrCodeModal from "@/components/attendance/QrCodeModal";
 import { Button, Choices, EmptyState, Figures, IconAction, LoadingState, PageHeader, Person, SearchBox } from "@/components/ui";
 
 const hourOf = (d: Date) => d.getHours() + d.getMinutes() / 60;
@@ -20,6 +22,8 @@ export default function AttendanceDashboard() {
   );
   const [isRamadanActive, setIsRamadanActive] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [isQrOpen, setIsQrOpen] = useState(false);
+  const { hasPermission } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
   const [show, setShow] = useState<"ALL" | "LATE" | "OUT" | "LEAVE">("ALL");
@@ -91,7 +95,12 @@ export default function AttendanceDashboard() {
       <PageHeader
         title={`${metrics.presentCount ?? attendanceData.length} of ${metrics.totalScheduled ?? employees.length} ${isToday ? "are in" : "came in"}`}
         description={`${format(day, "EEEE, d MMMM")}${isToday ? `, ${format(now, "HH:mm")}` : ""}. Each bar shows when a person came in and left.`}
-        actions={<Button onClick={() => setIsSyncModalOpen(true)}><RefreshCw className="h-[18px] w-[18px]" />Bring in punches</Button>}
+        actions={
+          <>
+            {hasPermission("attendance", "approve") && <Button onClick={() => setIsQrOpen(true)}><QrCode className="h-[18px] w-[18px]" />Show QR code</Button>}
+            <Button variant="outline" onClick={() => setIsSyncModalOpen(true)}><RefreshCw className="h-[18px] w-[18px]" />Bring in punches</Button>
+          </>
+        }
       />
 
       <Figures
@@ -155,7 +164,7 @@ export default function AttendanceDashboard() {
                   ].filter(Boolean).join(", ");
                   return (
                     <li key={record?.id || person?.id} className="flex flex-col gap-2 border-b border-border py-2.5 last:border-b-0 md:flex-row md:items-center md:gap-4">
-                      <div className="shrink-0 md:w-[188px]"><Person name={`${person?.firstName} ${person?.lastName}`} detail={`${person?.department || "General"}, ${person?.empCode}`} /></div>
+                      <div className="shrink-0 md:w-[188px]"><Person name={`${person?.firstName} ${person?.lastName}`} detail={<>{person?.department || "General"}, {person?.empCode}{record?.checkInPlace && <span className="block truncate">QR at {record.checkInPlace}</span>}</>} /></div>
                       {start ? (
                         <div className="relative h-9 min-w-0 flex-1 rounded-lg bg-muted">
                           {ticks.slice(1).map((h) => <span key={h} className="absolute inset-y-0 w-px bg-border" style={{ left: `${at(h)}%` }} />)}
@@ -194,6 +203,7 @@ export default function AttendanceDashboard() {
         </section>
       )}
 
+      {isQrOpen && <QrCodeModal onClose={() => { setIsQrOpen(false); refetch(); }} />}
       <BiometricSyncModal
         isOpen={isSyncModalOpen}
         onClose={() => setIsSyncModalOpen(false)}

@@ -1,3 +1,4 @@
+import { qatarDay, qatarMinutes } from '../lib/qatar-time';
 import { prisma } from '../lib/prisma';
 import { PrismaClient, EmployeeStatus } from '@prisma/client';
 import { addDays, isAfter, isBefore, format, parseISO } from 'date-fns';
@@ -90,15 +91,10 @@ export class DashboardService {
     // 5. Attendance (Real data for today)
     const activeCount = activeWorkforce.active + activeWorkforce.probation;
     
-    const todayStart = new Date(today);
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date(today);
-    todayEnd.setHours(23, 59, 59, 999);
-
     const todayAttendance = await prisma.attendanceRecord.findMany({
       where: {
         ...(isSuper ? {} : { employee: { companyId } }),
-        date: { gte: todayStart, lte: todayEnd },
+        date: qatarDay(today),
       },
       include: { employee: true }
     });
@@ -107,9 +103,7 @@ export class DashboardService {
     // Late could be defined as checkIn after 9 AM, assuming standard 9-5 for now, or just if `status` implies late (we check if checkIn > 9:00 AM)
     const lateCount = todayAttendance.filter(a => {
       if (!a.checkIn) return false;
-      const checkInHour = a.checkIn.getHours();
-      const checkInMinute = a.checkIn.getMinutes();
-      return (checkInHour > 9 || (checkInHour === 9 && checkInMinute > 0)); // Very basic threshold
+      return qatarMinutes(a.checkIn) > 9 * 60; // Very basic threshold
     }).length;
     const onTimeCount = presentCount - lateCount;
     // Absent is total active - present (unless on leave)

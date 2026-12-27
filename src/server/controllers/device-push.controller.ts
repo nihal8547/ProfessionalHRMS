@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { fromDeviceClock } from '../lib/qatar-time';
 import { Request, Response, NextFunction } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { PunchProcessorService } from '../services/devices/punch-processor.service';
@@ -65,7 +66,7 @@ export class DevicePushController {
           logsToInsert.push({
             deviceId: device.id,
             deviceUserId: userId,
-            timestamp: new Date(timestampStr),
+            timestamp: fromDeviceClock(new Date(timestampStr)),
             punchType: DevicePushController.mapAdmsState(state),
             isProcessed: false
           });

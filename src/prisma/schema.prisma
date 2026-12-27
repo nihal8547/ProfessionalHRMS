@@ -37,6 +37,11 @@ model Company {
   reportTemplates     ReportTemplate[]
   assets              CompanyAsset[]
   subscription        Subscription?
+
+  attendanceQrOnly    Boolean           @default(false) // true: staff can only punch by scanning the QR code
+  workPlaces          WorkPlace[]
+  attendanceQrCodes   AttendanceQrCode[]
+  attendanceScans     AttendanceScan[]
   
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -142,6 +147,7 @@ model Employee {
   
   documents          EmployeeDocument[]
   attendances        AttendanceRecord[]
+  attendanceScans    AttendanceScan[]
   leaveRequests      LeaveRequest[]
   payrolls           PayrollItem[]
   settlement         FinalSettlement?
@@ -217,12 +223,70 @@ model AttendanceRecord {
   overtimeHours Decimal  @default(0) @db.Decimal(5, 2)
   isRamadan     Boolean  @default(false)
   isHoliday     Boolean  @default(false)
+  checkInPlace  String?  // Work place name when the punch came from a QR scan
+  checkOutPlace String?
   
   createdAt     DateTime @default(now())
 
   @@unique([employeeId, date])
   @@index([employeeId])
   @@index([date])
+}
+
+/// A place where staff may scan the attendance QR code.
+model WorkPlace {
+  id               String   @id @default(uuid())
+  companyId        String
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name             String
+  latitude         Float
+  longitude        Float
+  radiusM          Int      @default(100)
+  displayTokenHash String?  @unique // SHA-256 of the key in the gate screen link
+
+  qrCodes          AttendanceQrCode[]
+  scans            AttendanceScan[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([companyId, name])
+}
+
+/// One QR code: belongs to one company and place, lives for seconds, works once.
+model AttendanceQrCode {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  workPlaceId String
+  workPlace   WorkPlace @relation(fields: [workPlaceId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workPlaceId, expiresAt])
+  @@index([companyId])
+}
+
+/// Every scan by staff, saved or refused.
+model AttendanceScan {
+  id          String     @id @default(uuid())
+  companyId   String
+  company     Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employeeId  String
+  employee    Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  workPlaceId String?
+  workPlace   WorkPlace? @relation(fields: [workPlaceId], references: [id], onDelete: SetNull)
+  result      String     // CLOCK_IN, CLOCK_OUT, CLOCK_OUT_UPDATED, or the reason it was refused
+  latitude    Float
+  longitude   Float
+  accuracyM   Float?
+  distanceM   Int?
+  createdAt   DateTime   @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([employeeId, createdAt])
+  @@index([workPlaceId, createdAt])
 }
 
 model LeaveRequest {

@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { AttendanceQrService } from '../services/attendance-qr.service';
 import { EssService } from '../services/ess.service';
 
 export class EssController {
@@ -86,7 +87,16 @@ export class EssController {
   public static async punchAttendance(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = req.user!.id;
-      const result = await EssService.punchAttendance(userId, req.body);
+      const result = await EssService.punchAttendance(userId);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  public static async scanAttendance(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await AttendanceQrService.scan(req.user!.id, req.body);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

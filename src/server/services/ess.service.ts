@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
+import { PunchService } from './punch.service';
 import { AppError } from '../middlewares/error.middleware';
 import { LeaveBalanceService } from './leave-balance.service';
 
@@ -298,87 +299,18 @@ export class EssService {
 
   public static async getTodayAttendance(userId: string) {
     const employee = await this.getEmployeeByUserId(userId);
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-
-    const record = await prisma.attendanceRecord.findUnique({
-      where: {
-        employeeId_date: {
-          employeeId: employee.id,
-          date: today
-        }
-      }
-    });
+    const { record, qrOnly } = await PunchService.current(employee);
 
     return {
       employee,
       record,
+      qrOnly,
       status: !record ? 'NOT_CLOCKED_IN' : record.checkOut ? 'CLOCKED_OUT' : 'CLOCKED_IN'
     };
   }
 
-  public static async punchAttendance(userId: string, data?: { notes?: string }) {
+  public static async punchAttendance(userId: string) {
     const employee = await this.getEmployeeByUserId(userId);
-    const now = new Date();
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-
-    const existing = await prisma.attendanceRecord.findUnique({
-      where: {
-        employeeId_date: {
-          employeeId: employee.id,
-          date: today
-        }
-      }
-    });
-
-    if (!existing) {
-      // Clock in
-      const record = await prisma.attendanceRecord.create({
-        data: {
-          employeeId: employee.id,
-          date: today,
-          checkIn: now,
-          regularHours: 0,
-          overtimeHours: 0
-        }
-      });
-      return { action: 'CLOCK_IN', record, message: `Clocked in successfully at ${now.toLocaleTimeString()}` };
-    } else if (!existing.checkOut) {
-      // Clock out
-      const checkInTime = existing.checkIn || now;
-      const diffMinutes = Math.max(0, (now.getTime() - checkInTime.getTime()) / (1000 * 60));
-      const hoursWorked = Number((diffMinutes / 60).toFixed(2));
-      const regularHours = Math.min(hoursWorked, 8);
-      const overtimeHours = Math.max(0, Number((hoursWorked - 8).toFixed(2)));
-
-      const record = await prisma.attendanceRecord.update({
-        where: { id: existing.id },
-        data: {
-          checkOut: now,
-          regularHours,
-          overtimeHours
-        }
-      });
-      return { action: 'CLOCK_OUT', record, message: `Clocked out successfully at ${now.toLocaleTimeString()}` };
-    } else {
-      // Update checkOut time
-      const checkInTime = existing.checkIn || now;
-      const diffMinutes = Math.max(0, (now.getTime() - checkInTime.getTime()) / (1000 * 60));
-      const hoursWorked = Number((diffMinutes / 60).toFixed(2));
-      const regularHours = Math.min(hoursWorked, 8);
-      const overtimeHours = Math.max(0, Number((hoursWorked - 8).toFixed(2)));
-
-      const record = await prisma.attendanceRecord.update({
-        where: { id: existing.id },
-        data: {
-          checkOut: now,
-          regularHours,
-          overtimeHours
-        }
-      });
-      return { action: 'CLOCK_OUT_UPDATED', record, message: `Punch updated at ${now.toLocaleTimeString()}` };
-    }
+    return PunchService.punchFromButton(employee);
   }
 }
-

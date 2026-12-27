@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import { PrismaClient } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
 import { differenceInMinutes, endOfMonth, isFriday } from 'date-fns';
+import { qatarMinutes } from '../lib/qatar-time';
 import { parsePaginationParams, buildPaginationMeta } from '../utils/query-builder';
 
 
@@ -166,9 +167,7 @@ export class AttendanceService {
 
     for (const rec of allDailyRecords) {
       if (rec.checkIn) {
-        const checkInHour = rec.checkIn.getUTCHours();
-        const checkInMinute = rec.checkIn.getUTCMinutes();
-        const isLate = checkInHour > 8 || (checkInHour === 8 && checkInMinute > 15);
+        const isLate = qatarMinutes(rec.checkIn) > 8 * 60 + 15;
         if (isLate) {
           late++;
         } else {
@@ -223,9 +222,7 @@ export class AttendanceService {
 
       // Simple late detection: Check-in after 08:15 AM
       if (record.checkIn) {
-        const checkInHour = record.checkIn.getUTCHours();
-        const checkInMinute = record.checkIn.getUTCMinutes();
-        if (checkInHour > 8 || (checkInHour === 8 && checkInMinute > 15)) {
+        if (qatarMinutes(record.checkIn) > 8 * 60 + 15) {
           lateDays++;
         }
       }

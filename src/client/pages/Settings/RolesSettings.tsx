@@ -241,6 +241,7 @@ export default function RolesSettings() {
                 </tr>
               ))}
             </Table>
+            <p className="mt-4 text-sm text-muted-foreground">Approve on Attendance also lets a role show the attendance QR code.</p>
             {isSuperAdmin
               ? <p className="mt-5 text-sm text-muted-foreground">This role can always do everything.</p>
               : (

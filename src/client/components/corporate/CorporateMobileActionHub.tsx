@@ -98,7 +98,9 @@ export const CorporateMobileActionHub: React.FC<CorporateMobileActionHubProps> =
             </button>
           </div>
           <div className="px-5 pb-5 pt-4">
-            <button
+            {punchData?.qrOnly ? (
+              <p className="rounded-xl bg-sidebar-tile px-4 py-3.5 text-sm">To mark attendance, scan the QR code at your work place with the phone app.</p>
+            ) : <button
               type="button"
               onClick={() => punchMutation.mutate()}
               disabled={punchMutation.isPending}
@@ -106,7 +108,7 @@ export const CorporateMobileActionHub: React.FC<CorporateMobileActionHubProps> =
             >
               <Clock className="h-5 w-5" />
               {punchMutation.isPending ? 'Saving…' : isClockedIn ? 'Punch out' : isClockedOut ? 'Punch out again' : 'Punch in'}
-            </button>
+            </button>}
             {punchMessage && <p role="status" className="mt-3 text-sm">{punchMessage}</p>}
           </div>
           <Sadu height={10} />

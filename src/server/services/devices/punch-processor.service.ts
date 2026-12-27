@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma';
+import { qatarDay } from '../../lib/qatar-time';
 import { PrismaClient } from '@prisma/client';
 import { AttendanceService } from '../attendance.service';
 import { AppError } from '../../middlewares/error.middleware';
@@ -30,7 +31,7 @@ export class PunchProcessorService {
     for (const log of unprocessedLogs) {
       // Assuming deviceUserId matches empCode
       const empCode = log.deviceUserId;
-      const dateStr = log.timestamp.toISOString().split('T')[0];
+      const dateStr = qatarDay(log.timestamp).toISOString().split('T')[0];
 
       if (!groupedLogs[empCode]) groupedLogs[empCode] = {};
       if (!groupedLogs[empCode][dateStr]) groupedLogs[empCode][dateStr] = [];

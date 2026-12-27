@@ -1,3 +1,4 @@
+import { qatarDay, qatarMinutes } from '../lib/qatar-time';
 import { prisma } from '../lib/prisma';
 import { EmployeeStatus, LeaveStatus, LeaveType, DocType } from '@prisma/client';
 import { startOfMonth, endOfMonth, parseISO, subMonths, format } from 'date-fns';
@@ -64,18 +65,10 @@ export class ReportService {
     const pendingLeavesCount = monthlyLeaves.filter((l) => l.status === LeaveStatus.PENDING).length;
 
     // 3. Attendance Summary (Today / Recent)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-
     const todayAttendance = await prisma.attendanceRecord.findMany({
       where: {
         employee: { companyId },
-        date: {
-          gte: today,
-          lte: todayEnd,
-        },
+        date: qatarDay(now),
       },
     });
 
@@ -431,8 +424,7 @@ export class ReportService {
         isPresent = true;
         presentCount += 1;
         // If checkIn after 08:30 AM considered late
-        const checkInTime = new Date(r.checkIn);
-        if (checkInTime.getHours() > 8 || (checkInTime.getHours() === 8 && checkInTime.getMinutes() > 30)) {
+        if (qatarMinutes(r.checkIn) > 8 * 60 + 30) {
           isLate = true;
           lateCount += 1;
         }

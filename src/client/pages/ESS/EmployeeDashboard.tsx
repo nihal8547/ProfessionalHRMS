@@ -164,7 +164,9 @@ export default function EmployeeDashboard() {
                     : 'Time in Qatar'}
                 </p>
               </div>
-              <button
+              {todayPunch?.qrOnly ? (
+                <p className="max-w-[260px] rounded-xl bg-sidebar-tile px-5 py-4 text-sm">To mark attendance, scan the QR code at your work place with the phone app.</p>
+              ) : <button
                 type="button"
                 onClick={() => punchMutation.mutate()}
                 disabled={punchMutation.isPending}
@@ -172,7 +174,7 @@ export default function EmployeeDashboard() {
               >
                 <Clock className="h-5 w-5" />
                 {punchMutation.isPending ? 'Saving…' : isClockedIn ? 'Punch out' : 'Punch in'}
-              </button>
+              </button>}
             </div>
             <Sadu height={12} />
           </section>

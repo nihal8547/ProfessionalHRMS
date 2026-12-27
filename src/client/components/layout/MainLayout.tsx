@@ -271,6 +271,7 @@ export default function MainLayout() {
         { name: 'Roles', path: '/settings/roles', requiredModule: 'settings' },
         { name: 'Users', path: '/settings/users', requiredModule: 'settings' },
         { name: 'Email', path: '/settings/email', requiredModule: 'settings' },
+        { name: 'Work places', path: '/settings/work-places', requiredModule: 'settings' },
         { name: 'Punch devices', path: '/settings/devices', requiredModule: 'settings' },
       ]
     }

@@ -1,3 +1,4 @@
+import { fromDeviceClock } from '../../lib/qatar-time';
 import { prisma } from '../../lib/prisma';
 import { PrismaClient, DeviceStatus } from '@prisma/client';
 import net from 'net';
@@ -141,7 +142,7 @@ export class ZkTcpService {
       const lastSync = device.lastSyncAt ? new Date(device.lastSyncAt) : new Date(0);
 
       const newLogs = rawLogs.filter((log: any) => {
-        const logDate = new Date(log.recordTime || log.timestamp);
+        const logDate = fromDeviceClock(new Date(log.recordTime || log.timestamp));
         return logDate > lastSync;
       });
 
@@ -157,7 +158,7 @@ export class ZkTcpService {
 
       // ലോഗുകൾ RawAttendanceLog ടേബിളിലേക്ക് സേവ് ചെയ്യുന്നു
       for (const log of newLogs) {
-        const punchTime = new Date(log.recordTime || log.timestamp);
+        const punchTime = fromDeviceClock(new Date(log.recordTime || log.timestamp));
         const deviceUserId = String(log.deviceUserId || log.id);
         const mappedEmployeeId = empCodeMap.get(deviceUserId) || null;
 
