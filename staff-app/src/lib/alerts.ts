@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { get, hasTokens } from './api';
@@ -42,7 +43,7 @@ let planned = '';
 export const startAlerts = async () => {
   if (!works) return;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Work', importance: Notifications.AndroidImportance.HIGH });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Work', importance: AndroidImportance.HIGH });
   }
   await Notifications.requestPermissionsAsync();
   if (await BackgroundTask.getStatusAsync() === BackgroundTask.BackgroundTaskStatus.Available) {

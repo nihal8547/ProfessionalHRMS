@@ -31,6 +31,8 @@ export const LockGate = ({ children, signedIn }: { children: ReactNode; signedIn
     return () => watch.remove();
   }, [on]);
   useEffect(() => {
+    // Shows the phone's own fingerprint window. The state changes only after the person answers it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (on && locked) open();
   }, [on, locked, open]);
 
