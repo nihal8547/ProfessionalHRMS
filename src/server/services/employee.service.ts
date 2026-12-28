@@ -302,7 +302,7 @@ export class EmployeeService {
 
     const { 
       documents, createLogin, email, password, roleId, 
-      qidExpiry, passportExpiry, role, ...employeeData 
+      qidExpiry, passportExpiry, role, removedDocumentIds, ...employeeData 
     } = data;
 
     if (employeeData.joinDate) {
@@ -311,7 +311,24 @@ export class EmployeeService {
 
     if (documents && documents.length > 0) {
       for (const doc of documents) {
-        if (doc.expiryDate) {
+        if (doc.id) {
+          // A saved extra paper that got a new name or picture
+          await prisma.employeeDocument.updateMany({
+            where: { id: doc.id, employeeId: id },
+            data: { title: doc.title, documentUrl: doc.documentUrl }
+          });
+        } else if (doc.docType === 'OTHER') {
+          // Extra papers have no end date of their own, so they get the same one as on a new person
+          await prisma.employeeDocument.create({
+            data: {
+              employeeId: id,
+              docType: doc.docType,
+              documentUrl: doc.documentUrl,
+              expiryDate: doc.expiryDate ? new Date(doc.expiryDate) : addDays(new Date(), 365),
+              title: doc.title
+            }
+          });
+        } else if (doc.expiryDate) {
           const existing = await prisma.employeeDocument.findFirst({
             where: { employeeId: id, docType: doc.docType }
           });
@@ -337,6 +354,12 @@ export class EmployeeService {
           }
         }
       }
+    }
+
+    if (removedDocumentIds?.length) {
+      await prisma.employeeDocument.deleteMany({
+        where: { id: { in: removedDocumentIds }, employeeId: id }
+      });
     }
 
     const cleanUpdateData: Prisma.EmployeeUpdateInput = {};
