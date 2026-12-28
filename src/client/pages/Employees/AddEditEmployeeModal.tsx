@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, Trash2, Upload, User } from 'lucide-react';
@@ -8,7 +8,8 @@ import api from '@/lib/api';
 import { toast } from '@/hooks/useToast';
 import { Button, Chip, Dialog, Field, IconAction, Steps, inputClass, money } from '@/components/ui';
 
-const employeeSchema = z.object({
+// hasLogin: the person can already sign in, so an empty password keeps the one they have
+const employeeSchema = (hasLogin: boolean) => z.object({
   empCode: z.string().optional(),
   firstName: z.string().min(1, 'Write the first name'),
   lastName: z.string().min(1, 'Write the last name'),
@@ -34,7 +35,7 @@ const employeeSchema = z.object({
   bankName: z.string().optional().or(z.literal('')),
   bankIban: z.string().regex(/^QA[a-zA-Z0-9]{27}$/i, 'An IBAN starts with QA and has 29 characters').optional().or(z.literal('')),
   annualLeaveDays: z.preprocess((val) => (val === '' || val === undefined || val === null ? 30 : Number(val)), z.number().min(0).max(365)).default(30).optional(),
-  customLeaveBalance: z.preprocess((val) => (val === '' || val === undefined || val === null ? undefined : Number(val)), z.number().min(0)).optional().nullable(),
+  customLeaveBalance: z.preprocess((val) => (val === '' || val === undefined || val === null ? null : Number(val)), z.number().min(0).nullable()),
 
   createLogin: z.boolean().default(false).optional(),
   password: z.string().optional(),
@@ -48,7 +49,7 @@ const employeeSchema = z.object({
         path: ['email']
       });
     }
-    if (!data.password || data.password.length < 6) {
+    if (data.password ? data.password.length < 6 : !hasLogin) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Password must be at least 6 characters',
@@ -58,7 +59,21 @@ const employeeSchema = z.object({
   }
 });
 
-type EmployeeFormValues = z.infer<typeof employeeSchema>;
+type EmployeeFormValues = z.infer<ReturnType<typeof employeeSchema>>;
+
+// The boxes on each step, so a problem can be shown where it is
+const STEP_FIELDS: (keyof EmployeeFormValues)[][] = [
+  ['empCode', 'firstName', 'lastName', 'designation', 'department', 'nationality', 'phone', 'email', 'joinDate', 'probationPeriod', 'employeeCategory', 'status', 'createLogin', 'password', 'roleId'],
+  ['qidNumber', 'qidExpiry', 'passportNumber', 'passportExpiry'],
+  ['basicSalary', 'housingAllowance', 'transportAllowance', 'otherAllowances', 'bankName', 'bankIban', 'annualLeaveDays', 'customLeaveBalance'],
+];
+
+interface CustomDoc {
+  id?: string; // set when the paper is already saved
+  title: string;
+  base64: string;
+  changed?: boolean;
+}
 
 interface Props {
   isOpen: boolean;
@@ -81,17 +96,19 @@ const toDateInputString = (dateVal: any): string => {
 
 export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initialData, employee }: Props) {
   const resolvedData = initialData ?? employee;
+  const hasLogin = Boolean(resolvedData?.user || resolvedData?.userId);
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [profileImageBase64, setProfileImageBase64] = useState<string>('');
   const [qidImageBase64, setQidImageBase64] = useState<string>('');
   const [passportImageBase64, setPassportImageBase64] = useState<string>('');
-  const [customDocs, setCustomDocs] = useState<{title: string, base64: string}[]>([]);
+  const [customDocs, setCustomDocs] = useState<CustomDoc[]>([]);
+  const [removedDocIds, setRemovedDocIds] = useState<string[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
 
-  const { register, handleSubmit, trigger, watch, setValue, reset, formState: { errors } } = useForm({
-    resolver: zodResolver(employeeSchema),
+  const { register, handleSubmit, trigger, watch, setValue, reset, formState: { errors, dirtyFields } } = useForm({
+    resolver: zodResolver(employeeSchema(hasLogin)),
     mode: 'onTouched',
     defaultValues: {
       empCode: '',
@@ -150,14 +167,15 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
   };
 
   const handleCustomDocRemove = (index: number) => {
-    const updated = [...customDocs];
-    updated.splice(index, 1);
-    setCustomDocs(updated);
+    const { id } = customDocs[index];
+    if (id) setRemovedDocIds([...removedDocIds, id]);
+    setCustomDocs(customDocs.filter((_, i) => i !== index));
   };
 
   // Reset form and populate all fields when opened or data changes
   useEffect(() => {
     if (isOpen) {
+      setRemovedDocIds([]);
       if (resolvedData) {
         const populateForm = (data: any) => {
           if (!data) return;
@@ -222,6 +240,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
           const otherDocs = rawDocs
             .filter((d: any) => d !== qidDoc && d !== passportDoc && (d.docType === 'OTHER' || (d.docType !== 'QID' && d.docType !== 'PASSPORT')))
             .map((d: any) => ({
+              id: d.id,
               title: d.title || d.name || 'Document',
               base64: d.documentUrl && d.documentUrl !== 'pending' ? d.documentUrl : ''
             }))
@@ -252,7 +271,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
             bankName: data.bankName || '',
             bankIban: data.bankIban || data.iban || '',
             annualLeaveDays: data.annualLeaveDays !== undefined && data.annualLeaveDays !== null ? Number(data.annualLeaveDays) : 30,
-            customLeaveBalance: (data.customLeaveBalance !== undefined && data.customLeaveBalance !== null && data.customLeaveBalance !== '') ? Number(data.customLeaveBalance) : undefined,
+            customLeaveBalance: (data.customLeaveBalance !== undefined && data.customLeaveBalance !== null && data.customLeaveBalance !== '') ? Number(data.customLeaveBalance) : null,
             createLogin: Boolean(data.user || data.userId),
             roleId: data.user?.roleId || '',
           });
@@ -290,7 +309,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
           bankName: '',
           bankIban: '',
           annualLeaveDays: 30,
-          customLeaveBalance: undefined,
+          customLeaveBalance: null,
           status: 'ACTIVE',
           email: '',
           phone: '',
@@ -304,30 +323,31 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
       }
       setStep(1);
     }
-  }, [isOpen, resolvedData, reset]);
+  // Only the person matters here: a background refresh of the same person must not wipe what was typed
+  }, [isOpen, resolvedData?.id, reset]);
 
   if (!isOpen) return null;
 
   const nextStep = async () => {
-    let fieldsToValidate: any[] = [];
-    if (step === 1) fieldsToValidate = ['firstName', 'lastName', 'designation', 'department', 'nationality', 'joinDate'];
-    if (step === 2) fieldsToValidate = ['qidNumber', 'passportNumber'];
-    if (step === 3) fieldsToValidate = ['basicSalary', 'housingAllowance', 'transportAllowance', 'otherAllowances', 'bankName', 'bankIban'];
-    
-    if (step === 1 && watch('createLogin')) {
-      fieldsToValidate.push('email', 'password');
-    } else if (step === 1 && watch('email')) {
-      fieldsToValidate.push('email');
-    }
-    
-    const isValid = await trigger(fieldsToValidate);
-    if (isValid) setStep(s => s + 1);
+    if (await trigger(STEP_FIELDS[step - 1])) setStep(s => s + 1);
+  };
+
+  // Saving happens on the last step, so go back to the box that needs fixing
+  const onInvalid = (problems: FieldErrors) => {
+    const index = STEP_FIELDS.findIndex((fields) => fields.some((name) => problems[name]));
+    const field = STEP_FIELDS[index]?.find((name) => problems[name]);
+    if (index >= 0) setStep(index + 1);
+    toast({
+      title: 'Not saved',
+      description: (field && (problems[field]?.message as string)) || 'Check the required boxes and try again.',
+      type: 'error'
+    });
   };
 
   const onSubmit = async (data: EmployeeFormValues) => {
     setIsSubmitting(true);
     try {
-      const docsPayload = [];
+      const docsPayload: any[] = [];
       if (data.qidExpiry) {
         docsPayload.push({ docType: 'QID', documentUrl: qidImageBase64 || 'pending', expiryDate: new Date(data.qidExpiry).toISOString() });
       }
@@ -336,17 +356,20 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
       }
       
       customDocs.forEach(doc => {
-        if (doc.title && doc.base64) {
-          docsPayload.push({ docType: 'OTHER', title: doc.title, documentUrl: doc.base64 });
-        }
+        if (!doc.title || !doc.base64) return;
+        if (!doc.id) docsPayload.push({ docType: 'OTHER', title: doc.title, documentUrl: doc.base64 });
+        else if (doc.changed) docsPayload.push({ id: doc.id, title: doc.title, documentUrl: doc.base64 });
       });
 
       if (resolvedData?.id) {
         const updatePayload: any = {
           ...data,
           profileImageUrl: profileImageBase64 || resolvedData.profileImageUrl || undefined,
-          documents: docsPayload
+          documents: docsPayload,
+          removedDocumentIds: removedDocIds
         };
+        // Sending the leave balance restarts it from today, so send it only when it was changed
+        if (!dirtyFields.customLeaveBalance) delete updatePayload.customLeaveBalance;
         if (!updatePayload.email) delete updatePayload.email;
         if (!updatePayload.createLogin) {
           delete updatePayload.password;
@@ -398,7 +421,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
       }
     >
       <div className="mb-6 rounded-xl bg-muted px-4 py-3"><Steps current={step - 1} items={['About', 'Papers', 'Pay and leave', 'More papers']} /></div>
-      <form id="employee-form" onSubmit={handleSubmit(onSubmit)}>
+      <form id="employee-form" onSubmit={handleSubmit(onSubmit, onInvalid)}>
         {step === 1 && (
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="flex items-center gap-4 sm:col-span-2">
@@ -426,7 +449,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
             </label>
             {watch('createLogin') && (
               <>
-                <Field label="Password" hint="At least 6 characters." error={errors.password?.message as string}><input className={inputClass} type="password" autoComplete="new-password" {...register('password')} /></Field>
+                <Field label="Password" hint={hasLogin ? 'Leave it empty to keep the current password.' : 'At least 6 characters.'} error={errors.password?.message as string}><input className={inputClass} type="password" autoComplete="new-password" {...register('password')} /></Field>
                 <Field label="What can they do?" error={errors.roleId?.message as string}><select className={inputClass} {...register('roleId')}><option value="">Choose a role</option>{roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
               </>
             )}
@@ -466,9 +489,9 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
             {customDocs.map((doc, idx) => (
               <div key={idx} className="flex flex-wrap items-end gap-3 rounded-xl border border-border p-4">
                 <Field label="Name of the paper" className="flex-[1_1_220px]">
-                  <input type="text" className={inputClass} value={doc.title} placeholder="Experience certificate" onChange={(e) => setCustomDocs(customDocs.map((d, i) => (i === idx ? { ...d, title: e.target.value } : d)))} />
+                  <input type="text" className={inputClass} value={doc.title} placeholder="Experience certificate" onChange={(e) => setCustomDocs(customDocs.map((d, i) => (i === idx ? { ...d, title: e.target.value, changed: true } : d)))} />
                 </Field>
-                <FilePick label={doc.base64 ? 'Change picture' : 'Choose a picture'} onPick={async (file) => { const base64 = await fileToBase64(file); setCustomDocs((docs) => docs.map((d, i) => (i === idx ? { ...d, base64 } : d))); }} />
+                <FilePick label={doc.base64 ? 'Change picture' : 'Choose a picture'} onPick={async (file) => { const base64 = await fileToBase64(file); setCustomDocs((docs) => docs.map((d, i) => (i === idx ? { ...d, base64, changed: true } : d))); }} />
                 {doc.base64 && <Chip tone="ok" className="mb-2.5">Added</Chip>}
                 <IconAction danger label="Remove this paper" onClick={() => handleCustomDocRemove(idx)}><Trash2 /></IconAction>
               </div>

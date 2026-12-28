@@ -65,7 +65,15 @@ export const updateEmployeeSchema = z.object({
     annualLeaveDays: z.preprocess((val) => (val === '' || val === undefined || val === null ? undefined : Number(val)), z.number().min(0).max(365).optional()),
     leaveBalanceAsOf: z.coerce.date().optional().nullable(),
     leaveBalanceRemarks: z.string().optional().nullable().or(z.literal('')),
-    status: z.nativeEnum(EmployeeStatus).optional()
+    status: z.nativeEnum(EmployeeStatus).optional(),
+    documents: z.array(z.object({
+      id: z.string().optional(), // a paper that is already saved
+      docType: z.nativeEnum(DocType).optional(),
+      title: z.string().optional().nullable(),
+      documentUrl: z.string(),
+      expiryDate: z.coerce.date({ invalid_type_error: 'Invalid expiry date' }).optional().nullable()
+    }).refine((d) => d.id || d.docType, 'Say what kind of paper it is')).optional(),
+    removedDocumentIds: z.array(z.string()).optional()
   }).passthrough()
 });
 
