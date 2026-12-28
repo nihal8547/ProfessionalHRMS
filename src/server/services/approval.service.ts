@@ -8,7 +8,7 @@ import { hoursBetween, PunchService } from './punch.service';
 import { RealtimeService } from './realtime.service';
 import { hoursText, RequestKind, StaffNewsService } from './staff-news.service';
 
-const employee = { select: { firstName: true, lastName: true, empCode: true, department: true } };
+const employee = { select: { firstName: true, lastName: true, empCode: true, department: true, profileImageUrl: true } };
 const WEB_KEY: Record<RequestKind, string> = {
   LEAVE: 'leaves', LOAN: 'loans', EXPENSE: 'expenses', OVERTIME: 'overtimes', LETTER: 'letters', TIMEFIX: 'attendance'
 };

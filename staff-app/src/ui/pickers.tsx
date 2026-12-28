@@ -43,7 +43,7 @@ const Picker = ({ label, value, onChange, min, max, style, mode }: Props & { mod
       </Pressable>
     );
   }
-  return <View style={[{ flex: 1, minWidth: 0 }, style]}><Labeled label={label}>{control}</Labeled></View>;
+  return <View style={style}><Labeled label={label}>{control}</Labeled></View>;
 };
 
 export const DateField = (props: Props) => <Picker {...props} mode="date" />;

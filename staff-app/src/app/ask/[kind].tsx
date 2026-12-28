@@ -50,7 +50,7 @@ function Form({ kind, data, check, button = 'Send to HR', children }: { kind: st
     </Screen>
   );
 }
-const Two = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', gap: 12 }}>{children}</View>;
+const Two = ({ children }: { children: ReactNode[] }) => <View style={{ flexDirection: 'row', gap: 12 }}>{children.map((child, i) => <View key={i} style={{ flex: 1, minWidth: 0 }}>{child}</View>)}</View>;
 /** Reads "1,250.50" and Arabic digits too. NaN when it is not a number. */
 const toNumber = (text: string) => {
   const plain = text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[,\s]/g, '');
@@ -116,8 +116,8 @@ function Overtime() {
       <DateField label={t('Day')} value={date} onChange={(d) => { setDate(d); setTyped(null); }} max={today()} />
       {day && <Facts rows={[[t('You worked'), hours(day.worked)], [t('Normal hours'), hours(day.worked - day.extra)], [t('Extra'), hours(day.extra)]]} />}
       <Two>
-        <View style={{ flex: 1 }}><Field label={t('Hours')} value={h} onChangeText={(v) => setTyped({ h: digits(v), m })} keyboardType="number-pad" /></View>
-        <View style={{ flex: 1 }}><Field label={t('Minutes')} value={m} onChangeText={(v) => setTyped({ h, m: digits(v) })} keyboardType="number-pad" /></View>
+        <Field label={t('Hours')} value={h} onChangeText={(v) => setTyped({ h: digits(v), m })} keyboardType="number-pad" />
+        <Field label={t('Minutes')} value={m} onChangeText={(v) => setTyped({ h, m: digits(v) })} keyboardType="number-pad" />
       </Two>
       <Field label={t('What did you do?')} value={reason} onChangeText={setReason} maxLength={300} multiline />
     </Form>

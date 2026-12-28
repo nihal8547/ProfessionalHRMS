@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { usePapers } from '../../lib/data';
 import { letterPdf } from '../../lib/pdf';
 import { useUi } from '../../lib/prefs';
-import { money } from '../../lib/words';
+import { LETTER, money } from '../../lib/words';
 import { Btn, Card, Empty, errorText, Loading, Notice, Screen, Txt } from '../../ui/kit';
 import { FONT } from '../../ui/theme';
 
@@ -30,7 +30,7 @@ export default function LetterPage() {
   };
   const sides = (content.language === 'BILINGUAL' ? ['en', 'ar'] : content.language === 'AR' ? ['ar'] : ['en']) as ('en' | 'ar')[];
   return (
-    <Screen title={t(letter.type)} back onRefresh={refetch} foot={<>{failed ? <Notice tone="bad">{t(failed)}</Notice> : null}<Btn icon="download" onPress={save} busy={busy}>{t('Save as PDF')}</Btn></>}>
+    <Screen title={t(LETTER[letter.type] || letter.type)} back onRefresh={refetch} foot={<>{failed ? <Notice tone="bad">{t(failed)}</Notice> : null}<Btn icon="download" onPress={save} busy={busy}>{t('Save as PDF')}</Btn></>}>
       <Txt mut>{`${content.date}, ${content.reference}`}</Txt>
       {sides.map((side) => {
         const way = side === 'ar' ? { writingDirection: 'rtl', textAlign: 'right' } as const : undefined;

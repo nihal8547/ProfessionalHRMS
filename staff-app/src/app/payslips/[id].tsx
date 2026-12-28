@@ -41,8 +41,8 @@ export default function PayslipPage() {
       </Card>
       <Facts
         rows={[
-          ...slip.plus.map((p) => [t(p.label), `${money(p.amount)} QAR`] as [string, string]),
-          ...slip.minus.map((p) => [t(p.label), p.amount ? `- ${money(p.amount)} QAR` : '0 QAR'] as [string, string]),
+          ...parts.map((p) => [t(p.label), `${money(p.amount)} QAR`] as [string, string]),
+          ...slip.minus.filter((p) => p.amount > 0).map((p) => [t(p.label), `- ${money(p.amount)} QAR`] as [string, string]),
           [t('To your bank'), `${money(slip.net)} QAR`]
         ]}
       />

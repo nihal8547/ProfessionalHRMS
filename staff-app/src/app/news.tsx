@@ -48,7 +48,7 @@ const Row = ({ news: n, last }: { news: News; last: boolean }) => {
   const page = n.refId && n.kind === 'REQUEST' ? `/request/${n.refId}` : n.refId && n.kind === 'REVIEW' ? `/reviews/${n.refId}` : PAGE[n.kind];
   return (
     <Item
-      last={last} arrow={false} lead={<Square icon={ICON[n.kind]} bg={warn ? c.wait : undefined} fg={warn ? c.onWait : undefined} />} title={t(n.title)} sub={n.body}
+      last={last} arrow={false} lead={<Square icon={n.title.endsWith('declined') ? 'x' : ICON[n.kind]} bg={warn ? c.wait : undefined} fg={warn ? c.onWait : undefined} />} title={t(n.title)} sub={n.body}
       right={<Txt size={13} mut>{day === today() ? clock(n.createdAt) : dayMonth(t, day)}</Txt>} onPress={() => router.navigate(page)}
     />
   );

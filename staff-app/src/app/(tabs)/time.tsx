@@ -21,11 +21,13 @@ export default function TimePage() {
   const [week, setWeek] = useState(weekStart(today()));
   const now = today();
 
+  // A week over two months belongs to the month that has already begun.
+  const sheetMonth = monthOf(plusDays(week, 6) < now ? plusDays(week, 6) : now < week ? week : now);
   // One range for each page. The timesheet needs the whole month around its week.
   const span: Record<string, [string, string]> = {
     days: [`${month}-01`, monthEnd(month)],
     hours: [`${month}-01`, monthEnd(month)],
-    sheet: [weekStart(`${monthOf(plusDays(week, 6))}-01`), plusDays(week, 6)],
+    sheet: [weekStart(`${sheetMonth}-01`), plusDays(week, 6)],
     schedule: [weekStart(now), plusDays(weekStart(now), 27)]
   };
   const { data, error, refetch } = useDays(...span[tab]);
@@ -36,7 +38,7 @@ export default function TimePage() {
       <TimeTabs tabs={TABS} value={tab} onChange={(id) => router.setParams({ tab: id })} />
       {tab === 'days' && <Days mover={mover} data={data} month={month} now={now} />}
       {tab === 'hours' && <Hours mover={mover} data={data} month={month} />}
-      {tab === 'sheet' && <Sheet data={data} week={week} setWeek={setWeek} now={now} />}
+      {tab === 'sheet' && <Sheet data={data} month={sheetMonth} week={week} setWeek={setWeek} now={now} />}
       {tab === 'schedule' && data && <Schedule data={data} now={now} />}
       {!data && <Loading error={error} retry={refetch} />}
     </Screen>
@@ -104,13 +106,12 @@ const Key = ({ value, label, bg, fg }: { value: number; label: string; bg: strin
   </View>
 );
 
-function Sheet({ data, week, setWeek, now }: { data?: Day[]; week: string; setWeek: (w: string) => void; now: string }) {
+function Sheet({ data, month, week, setWeek, now }: { data?: Day[]; month: string; week: string; setWeek: (w: string) => void; now: string }) {
   const { c, t } = useUi();
   const me = useMe().data;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState('');
   const end = plusDays(week, 6);
-  const month = monthOf(end);
   const days = (data || []).filter((d) => d.date >= week && d.date <= end);
   const sum = totals(days);
   const earlier = weeks((data || []).filter((d) => d.date < week)).reverse();

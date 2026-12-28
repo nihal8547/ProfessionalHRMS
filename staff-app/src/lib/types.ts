@@ -50,5 +50,5 @@ export type Review = {
 export type News = { id: string; kind: 'SCHEDULE' | 'REQUEST' | 'PAYSLIP' | 'LETTER' | 'PAPER' | 'REVIEW'; title: string; body: string; refId: string | null; readAt: string | null; createdAt: string };
 export type Approval = {
   id: string; type: Kind; details: string; amountOrDuration: string; date: string; raw: any;
-  employee: { firstName: string; lastName: string; empCode: string; department: string };
+  employee: { firstName: string; lastName: string; empCode: string; department: string; profileImageUrl: string | null };
 };

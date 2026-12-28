@@ -4,7 +4,7 @@ import { fileUrl } from '../lib/api';
 import { usePapers } from '../lib/data';
 import { useUi } from '../lib/prefs';
 import { daysBetween, today } from '../lib/time';
-import { fullDate, PAPER } from '../lib/words';
+import { fullDate, LETTER, PAPER } from '../lib/words';
 import { Btn, Chip, Empty, Item, Loading, Notice, Rows, Screen, Square, Title } from '../ui/kit';
 
 export default function Papers() {
@@ -39,7 +39,7 @@ export default function Papers() {
         <Rows>
           {data.letters.map((l, i) => (
             <Item
-              key={l.id} last={i === data.letters.length - 1} lead={<Square icon="doc" />} title={t(l.type)} sub={fullDate(t, l.date)}
+              key={l.id} last={i === data.letters.length - 1} lead={<Square icon="doc" />} title={t(LETTER[l.type] || l.type)} sub={fullDate(t, l.date)}
               onPress={l.content ? () => router.push(`/letter/${l.id}`) : l.url ? () => Linking.openURL(fileUrl(l.url)!) : undefined}
             />
           ))}

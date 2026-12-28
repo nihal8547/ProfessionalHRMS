@@ -26,6 +26,12 @@ export default function Root() {
   );
 }
 
+/** Every page that needs a sign in. A page that is missing here would open without one, so `npm run check-pages` compares it with the files. */
+const INSIDE = [
+  'approvals', 'ask/[kind]', 'day/[date]', 'id-card', 'leave', 'letter/[id]', 'news', 'papers', 'password', 'payslips/[id]', 'payslips/index',
+  'profile', 'request/[id]', 'reviews/[id]', 'reviews/index', 'settings'
+];
+
 function Pages() {
   const [fonts, fontError] = useFonts({ ReadexPro_400Regular, ReadexPro_500Medium, ReadexPro_600SemiBold });
   const { state } = useAuth();
@@ -52,6 +58,7 @@ function Pages() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.ground } }}>
         <Stack.Protected guard={state === 'in'}>
           <Stack.Screen name="(tabs)" />
+          {INSIDE.map((name) => <Stack.Screen key={name} name={name} />)}
           <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         </Stack.Protected>
         <Stack.Protected guard={state === 'out'}>

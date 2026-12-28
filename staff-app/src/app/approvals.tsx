@@ -44,7 +44,7 @@ function Ask({ ask, done }: { ask: Approval; done: (text: string) => void }) {
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={name} photo={ask.raw.employee?.photoUrl} />
+        <Avatar name={name} photo={ask.employee.profileImageUrl} />
         <View style={{ flex: 1 }}><Txt size={16} weight={500}>{name}</Txt><Txt size={14} mut>{`${ask.employee.empCode}, ${ask.employee.department}`}</Txt></View>
       </View>
       <View><Txt size={20} weight={600}>{title}</Txt><Txt>{sub}</Txt></View>

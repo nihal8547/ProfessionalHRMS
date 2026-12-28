@@ -13,14 +13,14 @@ export default function Leave() {
   const requests = useRequests();
   const leave = me.data?.leave;
   const mine = requests.data?.filter((r) => r.kind === 'LEAVE');
-  const part = leave && leave.total > 0 ? Math.max(0, Math.min(1, leave.left / leave.total)) : 0;
+  const part = leave && leave.left > 0 ? leave.left / (leave.left + leave.used) : 0;
   return (
     <Screen title={t('My leave')} back onRefresh={() => Promise.all([me.refetch(), requests.refetch()])}>
       {leave ? (
         <Card color={c.deep}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}><Big size={56} color={c.white}>{number(leave.left)}</Big><Txt size={18} color={c.white}>{t('days left')}</Txt></View>
           <View aria-hidden style={{ height: 14, borderRadius: 7, backgroundColor: c.deep2, overflow: 'hidden' }}><View style={{ width: `${part * 100}%`, height: 14, borderRadius: 7, backgroundColor: c.gold }} /></View>
-          <Txt color={c.pale}>{t('{a} of {b} days used in {year}', { a: number(leave.used), b: number(leave.total), year: today().slice(0, 4) })}</Txt>
+          <Txt color={c.pale}>{t(leave.used === 1 ? '{n} day used in {year}' : '{n} days used in {year}', { n: number(leave.used), year: today().slice(0, 4) })}</Txt>
         </Card>
       ) : <Loading error={me.error} retry={me.refetch} />}
       <Btn icon="plus" onPress={() => router.push('/ask/leave')}>{t('Ask for leave')}</Btn>

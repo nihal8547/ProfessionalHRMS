@@ -4,6 +4,8 @@
   "main": "expo-router/entry",
   "private": true,
   "scripts": {
+    "check-words": "node scripts/check-words.mjs",
+    "check-pages": "node scripts/check-pages.mjs",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",

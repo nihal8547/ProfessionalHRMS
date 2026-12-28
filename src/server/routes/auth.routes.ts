@@ -4,17 +4,20 @@ import { validate } from '../middlewares/validate.middleware';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { z } from 'zod';
 
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 const router = Router();
 
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  message: 'Too many login attempts from this IP, please try again after 15 minutes',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// A whole work place often shares one internet address, so only wrong tries count:
+// 10 for one email from one address, and 100 for the address.
+const wrongLogins = {
+  windowMs: 15 * 60 * 1000, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, message: 'Too many wrong tries. Wait 15 minutes and try again.' }
+};
+const loginLimiters = [
+  rateLimit({ ...wrongLogins, max: 100 }),
+  rateLimit({ ...wrongLogins, max: 10, keyGenerator: (req) => `${ipKeyGenerator(req.ip || '')} ${String(req.body?.email).toLowerCase()}` })
+];
 
 const loginSchema = z.object({
   body: z.object({
@@ -37,7 +40,7 @@ const resetPasswordSchema = z.object({
   })
 });
 
-router.post('/login', loginLimiter, validate(loginSchema), AuthController.login);
+router.post('/login', ...loginLimiters, validate(loginSchema), AuthController.login);
 router.post('/forgot-password', validate(forgotPasswordSchema), AuthController.forgotPassword);
 router.post('/reset-password', validate(resetPasswordSchema), AuthController.resetPassword);
 router.post('/refresh', AuthController.refresh);

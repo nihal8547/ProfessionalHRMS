@@ -8,9 +8,9 @@ import { ActivityIndicator, AppState, Linking, Platform, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { ApiError, post } from '../lib/api';
-import { useHome, useMe, useSend } from '../lib/data';
+import { useDays, useHome, useMe, useSend } from '../lib/data';
 import { useUi } from '../lib/prefs';
-import { clock, dayOf, hours, shiftHours } from '../lib/time';
+import { clock, dayOf, hours, shiftHours, today } from '../lib/time';
 import { longDay } from '../lib/words';
 import { Btn, Card, Chip, errorText, Facts, goBack, IconBtn, Sadu, Screen, Square, Tone, Txt, useTone } from '../ui/kit';
 import type { IconName } from '../ui/icons';
@@ -22,7 +22,7 @@ const WAIT_MS = 12_000;
 const DARK = '#0A1F21';
 const PANEL = '#173538';
 
-type Result = { action: 'CLOCK_IN' | 'CLOCK_OUT' | 'CLOCK_OUT_UPDATED' | 'ALREADY_SAVED'; time: string; place?: string };
+type Result = { action: 'CLOCK_IN' | 'CLOCK_OUT' | 'CLOCK_OUT_UPDATED' | 'ALREADY_SAVED'; time: string; place?: string; record?: { date: string } };
 type Sent = { code: string; latitude: number; longitude: number; accuracy: number; mocked: boolean };
 type Place = 'looking' | 'off' | 'refused' | 'vague' | Location.LocationObject;
 
@@ -69,6 +69,13 @@ export default function Scan() {
     send.mutate({ code: data, latitude, longitude, accuracy: accuracy ?? 9999, mocked: Boolean(found.mocked) }, { onError: () => buzz(false) });
   };
 
+  // The camera may keep the function it was given first, so it gets one that always calls the newest.
+  const newest = useRef(read);
+  useEffect(() => {
+    newest.current = read;
+  });
+  const onCode = useCallback((code: { data: string }) => newest.current(code), []);
+
   if (send.data) return <Good result={send.data} />;
   if (send.error) return <Failed error={send.error} again={again} />;
   if (foreign) return <Bad {...PROBLEMS.QR_NOT_A_CODE} button="Scan again" onPress={again} />;
@@ -83,14 +90,14 @@ export default function Scan() {
     <View style={{ flex: 1, backgroundColor: DARK }}>
       <StatusBar style="light" />
       {camera?.granted && focused && (
-        <CameraView style={{ position: 'absolute', inset: 0 }} facing="back" enableTorch={light} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={read} />
+        <CameraView style={{ position: 'absolute', inset: 0 }} facing="back" enableTorch={light} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onCode} />
       )}
       <View style={{ flex: 1, paddingTop: space.top + 10, paddingBottom: space.bottom + 24, paddingHorizontal: 20, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <IconBtn icon="x" label={t('Close')} onPress={goBack} color="#fff" bg="rgba(10,31,33,0.65)" />
-          {Platform.OS !== 'web' && <IconBtn icon="flash" label={t(light ? 'Light off' : 'Light on')} onPress={() => setLight(!light)} color={light ? '#0B3B3F' : '#fff'} bg={light ? '#F2B53A' : 'rgba(10,31,33,0.65)'} />}
+          <IconBtn icon="x" label={t('Close')} onPress={goBack} color="#fff" bg="rgba(10,31,33,0.82)" />
+          {Platform.OS !== 'web' && <IconBtn icon="flash" label={t(light ? 'Light off' : 'Light on')} onPress={() => setLight(!light)} color={light ? '#0B3B3F' : '#fff'} bg={light ? '#F2B53A' : 'rgba(10,31,33,0.82)'} />}
         </View>
-        <View style={{ alignSelf: 'center', marginTop: 20, backgroundColor: 'rgba(10,31,33,0.65)', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 20 }}>
+        <View style={{ alignSelf: 'center', marginTop: 20, backgroundColor: 'rgba(10,31,33,0.82)', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 20 }}>
           <Txt heading size={24} weight={600} color="#fff" center>{t('Point at the QR code')}</Txt>
           <Txt color="#CFE5E2" center>{t('It is on the screen at your work place')}</Txt>
         </View>
@@ -166,13 +173,13 @@ function Good({ result }: { result: Result }) {
   const home = useHome().data;
   const { action, time, place } = result;
   const already = action === 'ALREADY_SAVED';
-  // The page's own copy may still be the one from before the scan.
-  const status = home?.status;
-  const isOut = already ? Boolean(status?.out) : action !== 'CLOCK_IN';
-  const day = status && home.days.find((d) => d.date === status.date);
-  const ready = isOut ? status?.out : status;
+  // A shift that began yesterday is saved under yesterday.
+  const date = result.record?.date.slice(0, 10) || home?.status?.date || today();
+  const day = useDays(date, date).data?.[0];
+  const isOut = already ? Boolean(day?.out) : action !== 'CLOCK_IN';
+  const ready = isOut ? day?.out : day?.in;
   const rows: [string, React.ReactNode][] = place ? [[t('Place'), place]] : [];
-  if (ready && isOut) rows.unshift([t('Came in'), clock(status!.in)], [t('Worked today'), hours(status!.worked)], [t('Overtime'), hours(status!.extra)]);
+  if (ready && isOut) rows.unshift([t('Came in'), clock(day!.in!)], [t('Worked today'), hours(day!.worked)], [t('Overtime'), hours(day!.extra)]);
   if (ready && !isOut && day?.shift && !day.off) rows.push([t('Shift'), shiftHours(day.shift).replace(/ to /g, ` ${t('to')} `)]);
   if (ready && !isOut) rows.push([t('Status'), <Chip key="s" tone={day?.late ? 'wait' : 'ok'}>{t(day?.late ? 'Late' : 'On time')}</Chip>]);
   const head = (
