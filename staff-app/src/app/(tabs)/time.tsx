@@ -106,6 +106,8 @@ const Key = ({ value, label, bg, fg }: { value: number; label: string; bg: strin
   </View>
 );
 
+/** The day column is a little wider, for the longer Malayalam day names. */
+const FIRST = 1.4;
 function Sheet({ data, month, week, setWeek, now }: { data?: Day[]; month: string; week: string; setWeek: (w: string) => void; now: string }) {
   const { c, t } = useUi();
   const me = useMe().data;
@@ -125,7 +127,7 @@ function Sheet({ data, month, week, setWeek, now }: { data?: Day[]; month: strin
     }
     setBusy(false);
   };
-  const cell = (text: string, right?: boolean, weight: 400 | 500 | 600 = 400) => <Txt weight={weight} style={{ flex: 1, textAlign: right ? 'right' : 'left', fontVariant: ['tabular-nums'] }} lines={1}>{text}</Txt>;
+  const cell = (text: string, right?: boolean, weight: 400 | 500 | 600 = 400, wide = 1) => <Txt weight={weight} style={{ flex: wide, textAlign: right ? 'right' : 'left', fontVariant: ['tabular-nums'] }} lines={1}>{text}</Txt>;
   return (
     <>
       <Card pad={14} gap={6}>
@@ -133,16 +135,16 @@ function Sheet({ data, month, week, setWeek, now }: { data?: Day[]; month: strin
         {data && (
           <View>
             <View style={{ flexDirection: 'row', gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line }}>
-              {['Day', 'In', 'Out', 'Total', 'Extra'].map((h, i) => <Txt key={h} size={13} weight={500} mut style={{ flex: 1, textAlign: i > 2 ? 'right' : 'left' }} lines={1}>{t(h)}</Txt>)}
+              {['Day', 'In', 'Out', 'Total', 'Extra'].map((h, i) => <Txt key={h} size={13} weight={500} mut style={{ flex: i ? 1 : FIRST, textAlign: i > 2 ? 'right' : 'left' }} lines={1}>{t(h)}</Txt>)}
             </View>
             {days.map((d) => (
               <Pressable key={d.date} role="button" onPress={() => router.push(`/day/${d.date}`)} style={({ pressed }) => [{ flexDirection: 'row', gap: 6, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line }, pressed && k.pressed]}>
-                {cell(`${t(WEEKDAYS[weekday(d.date)])} ${dayNumber(d.date)}`, false, 500)}
+                {cell(`${t(WEEKDAYS[weekday(d.date)])} ${dayNumber(d.date)}`, false, 500, FIRST)}
                 {d.in ? <>{cell(clock(d.in))}{cell(d.out ? clock(d.out) : d.open ? t('Now') : '-')}{cell(table(d.worked), true)}{cell(table(d.extra), true)}</>
                   : <Txt mut style={{ flex: 4 }}>{t(d.leave ? 'Leave' : d.holiday ? 'Holiday' : d.off ? 'Day off' : d.date > now ? 'Next' : 'No scan')}</Txt>}
               </Pressable>
             ))}
-            <View style={{ flexDirection: 'row', gap: 6, paddingTop: 12 }}>{cell(t('Week'), false, 600)}{cell('')}{cell('')}{cell(table(sum.worked), true, 600)}{cell(table(sum.extra), true, 600)}</View>
+            <View style={{ flexDirection: 'row', gap: 6, paddingTop: 12 }}>{cell(t('Week'), false, 600, FIRST)}{cell('')}{cell('')}{cell(table(sum.worked), true, 600)}{cell(table(sum.extra), true, 600)}</View>
           </View>
         )}
       </Card>
