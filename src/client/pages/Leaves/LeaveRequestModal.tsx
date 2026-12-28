@@ -228,7 +228,7 @@ export default function LeaveRequestModal({ isOpen, onClose, onSuccess, dailyWag
       <option value="SECOND_HALF">Afternoon</option>
     </select>
   );
-  const check = 'flex min-h-[44px] cursor-pointer items-center gap-3 text-sm';
+  const check = 'flex min-h-[2.75rem] cursor-pointer items-center gap-3 text-sm';
 
   return (
     <Dialog

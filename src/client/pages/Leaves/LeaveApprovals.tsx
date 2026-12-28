@@ -150,7 +150,7 @@ export default function LeaveApprovals() {
       <PageHeader
         title="Who is away, and when"
         description={`${format(windowStart, 'd MMMM')} to ${format(windowDays[13], 'd MMMM')}. Dark bars are approved, yellow bars wait for an answer.`}
-        actions={<Button onClick={() => setIsApplyModalOpen(true)}><Plus className="h-[18px] w-[18px]" />Book leave</Button>}
+        actions={<Button onClick={() => setIsApplyModalOpen(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Book leave</Button>}
       />
 
       <Panel
@@ -166,13 +166,13 @@ export default function LeaveApprovals() {
         {away.length === 0 ? <p className="py-4 text-muted-foreground">Nobody is away in these two weeks.</p> : (
           <div className="overflow-x-auto">
             <div className="min-w-[680px]">
-              <div aria-hidden="true" className="ml-[196px] grid grid-cols-[repeat(14,minmax(0,1fr))] pb-2 text-center text-xs text-muted-foreground">
+              <div aria-hidden="true" className="ml-[12.25rem] grid grid-cols-[repeat(14,minmax(0,1fr))] pb-2 text-center text-xs text-muted-foreground">
                 {windowDays.map((d) => <span key={d.toISOString()} className={cn(d.getDay() === 5 || d.getDay() === 6 ? 'opacity-60' : '', isSameDay(d, new Date()) && 'font-medium text-foreground')}>{format(d, 'd')}</span>)}
               </div>
               <ul>
                 {away.map(({ person, leaves }) => (
                   <li key={person.empCode} className="flex items-center gap-4 border-b border-border py-2 last:border-b-0">
-                    <div className="w-[180px] shrink-0"><Person name={`${person.firstName} ${person.lastName}`} detail={person.department} /></div>
+                    <div className="w-[11.25rem] shrink-0"><Person name={`${person.firstName} ${person.lastName}`} detail={person.department} /></div>
                     <div className="relative grid h-10 flex-1 grid-cols-[repeat(14,minmax(0,1fr))] rounded-lg bg-muted">
                       {windowDays.map((_, i) => <span key={i} aria-hidden="true" className={cn('row-start-1', i > 0 && 'border-l border-border')} style={{ gridColumn: i + 1 }} />)}
                       {leaves.map((l: any) => {

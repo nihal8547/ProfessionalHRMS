@@ -2,11 +2,13 @@ import { prisma } from '../lib/prisma';
 import { PlanTier, SubscriptionStatus, BillingCycle, EmployeeStatus, Prisma } from '@prisma/client';
 import { AppError } from '../middlewares/error.middleware';
 import bcrypt from 'bcryptjs';
+import { createHash } from 'crypto';
 import { addDays } from 'date-fns';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { RealtimeService } from './realtime.service';
 import { RoleService } from './role.service';
+import { logger } from '../utils/logger';
 
 export class SaasService {
   /**
@@ -336,30 +338,45 @@ export class SaasService {
   }
 
   /**
-   * Seed default platform Super Admin account
+   * True for the first Super Admin password. It was published in this repository,
+   * so it must never open an account again. Only its SHA-256 is kept here.
+   */
+  public static isPublicAdminPassword(password: string) {
+    return createHash('sha256').update(password).digest('hex') === '08e78600bf99302229ef1ca507e35ece728f7433b56619dff9ed84f97246226f';
+  }
+
+  /**
+   * Create the platform Super Admin, or give it a new password, from SUPER_ADMIN_PASSWORD.
+   * Without that setting nothing is created or changed.
    */
   public static async seedSuperAdmin() {
-    const defaultEmail = 'admin@webbea.qa';
-    const existing = await prisma.superAdmin.findUnique({ where: { email: defaultEmail } });
-    if (!existing) {
-      const hashedPassword = await bcrypt.hash('Admin@Webbea2026!', 10);
-      await prisma.superAdmin.create({
-        data: {
-          email: defaultEmail,
-          password: hashedPassword,
-          name: 'Webbea Platform Admin',
-          role: 'SUPER_ADMIN',
-          isActive: true
-        }
-      });
+    const email = 'admin@webbea.qa';
+    const password = env.SUPER_ADMIN_PASSWORD;
+    if (!password) {
+      logger.warn('SUPER_ADMIN_PASSWORD is not set, so the Super Admin account was not created or changed.');
+      return;
     }
+    if (this.isPublicAdminPassword(password)) {
+      logger.error('SUPER_ADMIN_PASSWORD is the old public password. Choose another one.');
+      return;
+    }
+
+    const existing = await prisma.superAdmin.findUnique({ where: { email } });
+    if (existing && await bcrypt.compare(password, existing.password)) return;
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await prisma.superAdmin.upsert({
+      where: { email },
+      update: { password: hashedPassword },
+      create: { email, password: hashedPassword, name: 'Webbea Platform Admin', role: 'SUPER_ADMIN', isActive: true }
+    });
+    logger.info('Super Admin password set from SUPER_ADMIN_PASSWORD.');
   }
 
   /**
    * Super Admin Login
    */
   public static async adminLogin(data: { email: string; password: string }) {
-    await this.seedSuperAdmin();
     if (!data?.email || !data?.password) {
       throw new AppError('Email and Password are required', 400);
     }
@@ -370,7 +387,7 @@ export class SaasService {
       throw new AppError('Invalid admin email or password', 401);
     }
 
-    const isValid = await bcrypt.compare(data.password, admin.password);
+    const isValid = !this.isPublicAdminPassword(data.password) && await bcrypt.compare(data.password, admin.password);
     if (!isValid) {
       throw new AppError('Invalid admin email or password', 401);
     }

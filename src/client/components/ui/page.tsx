@@ -24,14 +24,14 @@ export function PageHeader({
   actions?: React.ReactNode;
   back?: { label: string; to?: string; onClick?: () => void };
 }) {
-  const backClass = 'inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-primary hover:underline print:hidden';
+  const backClass = 'inline-flex items-center gap-1.5 min-h-[2.75rem] text-sm font-medium text-primary hover:underline print:hidden';
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div className="min-w-0 flex-[1_1_420px]">
         {back && (back.to
           ? <Link to={back.to} className={backClass}><ArrowLeft className="h-4 w-4" />{back.label}</Link>
           : <button type="button" onClick={back.onClick} className={backClass}><ArrowLeft className="h-4 w-4" />{back.label}</button>)}
-        <h1 className="text-[26px] sm:text-4xl font-medium leading-tight text-foreground">{title}</h1>
+        <h1 className="text-2xl sm:text-4xl font-medium leading-tight text-foreground">{title}</h1>
         {description && <p className="mt-2 max-w-[62ch] text-base text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2.5 print:hidden">{actions}</div>}
@@ -45,7 +45,7 @@ export function Figures({ items, className }: {
   className?: string;
 }) {
   return (
-    <div className={cn('grid gap-5 rounded-2xl bg-card px-6 py-5 [grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr))]', className)}>
+    <div className={cn('grid gap-5 rounded-2xl bg-card px-5 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(150px,45%),1fr))]', className)}>
       {items.map((f, i) => {
         const body = (
           <>
@@ -69,9 +69,9 @@ export function Panel({ title, actions, children, className, flush }: {
   flush?: boolean;
 }) {
   return (
-    <section className={cn('min-w-0 rounded-2xl bg-card text-card-foreground', !flush && 'p-5 sm:p-6', flush && 'overflow-hidden', className)}>
+    <section className={cn('min-w-0 rounded-2xl bg-card text-card-foreground', !flush && 'p-4 sm:p-5', flush && 'overflow-hidden', className)}>
       {(title || actions) && (
-        <div className={cn('flex flex-wrap items-center justify-between gap-3', flush ? 'px-5 pt-5 pb-3 sm:px-6' : 'mb-4')}>
+        <div className={cn('flex flex-wrap items-center justify-between gap-3', flush ? 'px-4 pt-4 pb-2.5 sm:px-5' : 'mb-3')}>
           <h2 className="text-xl font-medium">{title}</h2>
           {actions && <div className="flex flex-wrap items-center gap-2 print:hidden">{actions}</div>}
         </div>
@@ -185,7 +185,7 @@ export function Choices<T extends string>({ options, value, onChange, label }: {
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'min-h-[44px] rounded-lg border px-3.5 text-sm font-medium transition-colors',
+            'min-h-[2.75rem] rounded-lg border px-3.5 text-sm font-medium transition-colors',
             o.value === value
               ? 'border-soft-foreground bg-[#0B3B3F] text-white dark:bg-primary dark:text-primary-foreground'
               : 'border-border bg-card text-foreground hover:bg-muted'
@@ -206,14 +206,14 @@ export function SearchBox({ value, onChange, placeholder, className }: {
 }) {
   return (
     <div className={cn('relative min-w-0 flex-[1_1_240px] max-w-[460px]', className)}>
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-muted-foreground" />
       <input
         type="search"
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-[46px] w-full rounded-lg border border-input bg-card pl-11 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground"
+        className="h-[2.75rem] w-full rounded-lg border border-input bg-card pl-11 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground"
       />
     </div>
   );
@@ -389,7 +389,7 @@ export function Dialog({ open = true, onClose, title, description, children, foo
 }
 
 export const inputClass =
-  'w-full min-h-[46px] rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60';
+  'w-full min-h-[2.75rem] rounded-lg border border-input bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground disabled:opacity-60';
 
 /** Label above a control, with an optional helper line below it. */
 export function Field({ label, hint, error, children, className }: {
@@ -419,7 +419,7 @@ export function Table({ head, children, empty, minWidth = 640 }: {
   if (React.Children.count(children) === 0 && empty) return <>{empty}</>;
   return (
     <div className="relative w-full overflow-x-auto">
-      <table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-3 [&_td]:align-middle [&_th]:px-3 [&_th]:py-2.5" style={{ minWidth }}>
+      <table className="w-full text-left text-sm [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_th]:px-3 [&_th]:py-2.5" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-border text-xs text-muted-foreground">
             {head.map((h, i) => <th key={i} scope="col" className="font-normal">{h}</th>)}
@@ -431,7 +431,7 @@ export function Table({ head, children, empty, minWidth = 640 }: {
   );
 }
 
-export const textAction = 'inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline';
+export const textAction = 'inline-flex min-h-[2.75rem] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline';
 
 export function IconAction({ label, onClick, danger, children, disabled }: {
   label: string;
@@ -447,7 +447,7 @@ export function IconAction({ label, onClick, danger, children, disabled }: {
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className={cn('inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-50 [&_svg]:h-[18px] [&_svg]:w-[18px]', danger ? 'text-bad-foreground' : 'text-primary')}
+      className={cn('inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-50 [&_svg]:h-[1.125rem] [&_svg]:w-[1.125rem]', danger ? 'text-bad-foreground' : 'text-primary')}
     >
       {children}
     </button>
@@ -499,7 +499,7 @@ export function Section({ title, description, children }: { title: string; descr
 export const CheckRow = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }>(
   function CheckRow({ label, hint, className, ...props }, ref) {
     return (
-      <label className={cn('flex min-h-[44px] cursor-pointer items-start gap-3 py-2 text-sm', className)}>
+      <label className={cn('flex min-h-[2.75rem] cursor-pointer items-start gap-3 py-2 text-sm', className)}>
         <input ref={ref} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 rounded border-input accent-primary" {...props} />
         <span><span className="block">{label}</span>{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
       </label>
@@ -540,7 +540,7 @@ export function FileDrop({ label, hint, accept, fileName, onFile, onClear, requi
     <div className="relative rounded-xl border-2 border-dashed border-input focus-within:border-primary">
       <label className="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl p-6 text-center hover:bg-muted">
         <span className="text-sm font-medium">{label}</span>
-        <span className="my-1 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary">
+        <span className="my-1 inline-flex min-h-[2.75rem] max-w-full items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary">
           {fileName ? <Check className="h-4 w-4 shrink-0" /> : <Upload className="h-4 w-4 shrink-0" />}
           <span className="truncate">{fileName || 'Choose a file'}</span>
         </span>

@@ -85,8 +85,8 @@ export default function JobVacancies() {
         description="These show on your public careers page. Close a job to hide it."
         actions={
           <>
-            <Button variant="outline" onClick={() => window.open(publicLink, '_blank')}><Eye className="h-[18px] w-[18px]" />See public page</Button>
-            <Button onClick={() => setIsModalOpen(true)}><Plus className="h-[18px] w-[18px]" />Post a job</Button>
+            <Button variant="outline" onClick={() => window.open(publicLink, '_blank')}><Eye className="h-[1.125rem] w-[1.125rem]" />See public page</Button>
+            <Button onClick={() => setIsModalOpen(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Post a job</Button>
           </>
         }
       />
@@ -165,7 +165,7 @@ export default function JobVacancies() {
                 className={inputClass}
               />
             </Field>
-            <label className="flex min-h-[46px] items-center gap-3 self-end text-sm font-medium">
+            <label className="flex min-h-[2.875rem] items-center gap-3 self-end text-sm font-medium">
               <input type="checkbox" name="isActive" defaultChecked={editingVacancy ? editingVacancy.isActive : true} className="h-5 w-5" />
               Show on the careers page
             </label>

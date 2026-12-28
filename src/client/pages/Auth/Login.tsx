@@ -28,7 +28,6 @@ export default function Login() {
   const [isSendingReset, setIsSendingReset] = useState(false);
   const [forgotSuccess, setForgotSuccess] = useState<string | null>(null);
   const [forgotError, setForgotError] = useState<string | null>(null);
-  const [directResetUrl, setDirectResetUrl] = useState<string | null>(null);
 
   const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,16 +39,12 @@ export default function Login() {
       setIsSendingReset(true);
       setForgotError(null);
       setForgotSuccess(null);
-      setDirectResetUrl(null);
 
       const res = await api.post('/auth/forgot-password', {
         email: forgotEmail.trim()
       });
 
-      setForgotSuccess(res.data.message || 'Your reset link is ready.');
-      if (res.data.data?.resetUrl) {
-        setDirectResetUrl(res.data.data.resetUrl);
-      }
+      setForgotSuccess(res.data.message || 'If this email has an account, a reset link is on its way.');
     } catch (err: any) {
       setForgotError(err.response?.data?.message || err.message || 'We could not send the link. Please try again.');
     } finally {
@@ -93,7 +88,6 @@ export default function Login() {
     setIsForgotModalOpen(true);
     setForgotError(null);
     setForgotSuccess(null);
-    setDirectResetUrl(null);
   };
 
   return (
@@ -118,23 +112,11 @@ export default function Login() {
       <Dialog
         open={isForgotModalOpen}
         onClose={() => setIsForgotModalOpen(false)}
-        title={forgotSuccess ? 'Your link is ready' : 'Forgot your password?'}
+        title={forgotSuccess ? 'Check your email' : 'Forgot your password?'}
         description={forgotSuccess ? undefined : 'Type your work email and we send you a link to choose a new one.'}
         footer={
           forgotSuccess ? (
-            <>
-              <Button variant={directResetUrl ? 'ghost' : 'primary'} onClick={() => setIsForgotModalOpen(false)}>Back to sign in</Button>
-              {directResetUrl && (
-                <Button
-                  onClick={() => {
-                    setIsForgotModalOpen(false);
-                    navigate(`/reset-password${new URL(directResetUrl).search}`);
-                  }}
-                >
-                  Choose a new password
-                </Button>
-              )}
-            </>
+            <Button onClick={() => setIsForgotModalOpen(false)}>Back to sign in</Button>
           ) : (
             <>
               <Button variant="ghost" onClick={() => setIsForgotModalOpen(false)}>Cancel</Button>

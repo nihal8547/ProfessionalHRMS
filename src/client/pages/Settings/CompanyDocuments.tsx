@@ -123,12 +123,12 @@ export default function CompanyDocuments() {
                 <div className="mb-4 flex h-24 items-center justify-center rounded-xl bg-muted text-primary"><FileText className="h-7 w-7" /></div>
                 <p className="font-medium">{label}</p>
                 <p className="text-sm text-muted-foreground">{doc ? `Until ${format(new Date(doc.expiryDate), 'd MMMM yyyy')}` : 'Not uploaded yet'}</p>
-                <div className="mt-3 flex min-h-[44px] items-center justify-between gap-2">
+                <div className="mt-3 flex min-h-[2.75rem] items-center justify-between gap-2">
                   {doc ? <Expiry date={doc.expiryDate} /> : <Chip tone="bad">Missing</Chip>}
                   {doc ? (
                     <span className="flex">
-                      <a href={doc.documentUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label}`} title="Open" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Eye className="h-[18px] w-[18px]" /></a>
-                      <a href={doc.documentUrl} download aria-label={`Download ${label}`} title="Download" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Download className="h-[18px] w-[18px]" /></a>
+                      <a href={doc.documentUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label}`} title="Open" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Eye className="h-[1.125rem] w-[1.125rem]" /></a>
+                      <a href={doc.documentUrl} download aria-label={`Download ${label}`} title="Download" className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Download className="h-[1.125rem] w-[1.125rem]" /></a>
                       <IconAction danger label={`Delete ${label}`} disabled={deleteMutation.isPending} onClick={() => window.confirm('Delete this paper? This cannot be undone.') && deleteMutation.mutate(doc.id)}><Trash2 /></IconAction>
                     </span>
                   ) : (

@@ -9,7 +9,7 @@ export default function NoAccess() {
       title="You cannot open this page"
       description="Your role does not include it. If you need it for work, ask your HR manager to change your role."
     >
-      <Link to="/" className="flex min-h-[48px] items-center justify-center rounded-lg bg-primary font-medium text-primary-foreground hover:opacity-90">
+      <Link to="/" className="flex min-h-[3rem] items-center justify-center rounded-lg bg-primary font-medium text-primary-foreground hover:opacity-90">
         Back to home
       </Link>
     </AuthLayout>

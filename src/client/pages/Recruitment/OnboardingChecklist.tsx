@@ -91,7 +91,7 @@ export default function OnboardingChecklist() {
             ]} />
             {candidate.cvUrl && (
               <a href={candidate.cvUrl} target="_blank" rel="noreferrer" className="mt-4 block">
-                <Button variant="outline" className="w-full"><FileText className="h-[18px] w-[18px]" />Open CV</Button>
+                <Button variant="outline" className="w-full"><FileText className="h-[1.125rem] w-[1.125rem]" />Open CV</Button>
               </a>
             )}
           </section>

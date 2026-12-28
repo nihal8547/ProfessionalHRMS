@@ -61,7 +61,7 @@ export default function OvertimeManagement() {
       <PageHeader
         title={selectedMonth === 'ALL' ? 'Overtime' : `Overtime in ${format(new Date(`${selectedMonth}-01T00:00:00`), 'MMMM')}`}
         description={`${Number(sum('hours').toFixed(1)).toLocaleString()} hours, ${money(sum('totalAmount'))}. ${waiting === 0 ? 'Nothing waits for an answer.' : waiting === 1 ? 'One request waits for an answer.' : `${waiting} requests wait for an answer.`}`}
-        actions={<Button onClick={() => { setEditOvertime(null); setIsModalOpen(true); }}><Plus className="h-[18px] w-[18px]" />Log overtime</Button>}
+        actions={<Button onClick={() => { setEditOvertime(null); setIsModalOpen(true); }}><Plus className="h-[1.125rem] w-[1.125rem]" />Log overtime</Button>}
       />
 
       <div className="flex flex-wrap items-end gap-3">

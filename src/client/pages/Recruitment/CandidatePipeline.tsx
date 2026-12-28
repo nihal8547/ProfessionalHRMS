@@ -168,8 +168,8 @@ export default function CandidatePipeline() {
         actions={
           <>
             <Link to="/recruitment/vacancies"><Button variant="ghost">Vacancies</Button></Link>
-            <Button variant="outline" onClick={() => setIsShareModalOpen(true)}><Share2 className="h-[18px] w-[18px]" />Share apply link</Button>
-            <Button onClick={() => setIsModalOpen(true)}><Plus className="h-[18px] w-[18px]" />Add a candidate</Button>
+            <Button variant="outline" onClick={() => setIsShareModalOpen(true)}><Share2 className="h-[1.125rem] w-[1.125rem]" />Share apply link</Button>
+            <Button onClick={() => setIsModalOpen(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Add a candidate</Button>
           </>
         }
       />
@@ -301,7 +301,7 @@ export default function CandidatePipeline() {
                       )}
                     <div className="-mb-2 mt-1 flex items-center justify-between">
                       {status !== 'REJECTED' && status !== 'HIRED'
-                        ? <button type="button" className="min-h-[44px] text-sm font-medium text-muted-foreground hover:text-bad-foreground hover:underline" onClick={() => updateStatusMutation.mutate({ id: c.id, status: 'REJECTED' })}>Not selected</button>
+                        ? <button type="button" className="min-h-[2.75rem] text-sm font-medium text-muted-foreground hover:text-bad-foreground hover:underline" onClick={() => updateStatusMutation.mutate({ id: c.id, status: 'REJECTED' })}>Not selected</button>
                         : <span />}
                       <span className="-mr-2 flex">
                         <IconAction label={`Edit ${c.firstName}`} onClick={() => handleEdit(c)}><Edit2 /></IconAction>
@@ -328,9 +328,9 @@ export default function CandidatePipeline() {
           footer={
             <>
               {previewCandidate.cvUrl && (
-                <a href={previewCandidate.cvUrl} target="_blank" rel="noreferrer"><Button variant="outline"><FileText className="h-[18px] w-[18px]" />Open CV</Button></a>
+                <a href={previewCandidate.cvUrl} target="_blank" rel="noreferrer"><Button variant="outline"><FileText className="h-[1.125rem] w-[1.125rem]" />Open CV</Button></a>
               )}
-              <Button onClick={() => { handleEdit(previewCandidate); setPreviewCandidate(null); }}><Edit2 className="h-[18px] w-[18px]" />Edit</Button>
+              <Button onClick={() => { handleEdit(previewCandidate); setPreviewCandidate(null); }}><Edit2 className="h-[1.125rem] w-[1.125rem]" />Edit</Button>
             </>
           }
         >
@@ -383,9 +383,9 @@ export default function CandidatePipeline() {
                 toast({ title: 'Link copied', description: 'Paste it in a message or a job post.', type: 'success' });
               }}
             >
-              <Copy className="h-[18px] w-[18px]" />Copy link
+              <Copy className="h-[1.125rem] w-[1.125rem]" />Copy link
             </Button>
-            <Button variant="outline" className="flex-1" onClick={downloadQr}><Download className="h-[18px] w-[18px]" />Download QR code</Button>
+            <Button variant="outline" className="flex-1" onClick={downloadQr}><Download className="h-[1.125rem] w-[1.125rem]" />Download QR code</Button>
           </div>
         </Dialog>
       )}

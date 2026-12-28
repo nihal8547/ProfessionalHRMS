@@ -103,7 +103,7 @@ export default function BiometricSyncModal({ isOpen, onClose, onSyncComplete }: 
                 <span className="text-sm text-muted-foreground">CSV or Excel, one column for each day</span>
                 <input type="file" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
               </label>
-              <Button variant="ghost" onClick={downloadTemplate}><Download className="h-[18px] w-[18px]" />Download an example file</Button>
+              <Button variant="ghost" onClick={downloadTemplate}><Download className="h-[1.125rem] w-[1.125rem]" />Download an example file</Button>
             </>
           )}
         </div>

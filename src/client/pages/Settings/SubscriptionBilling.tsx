@@ -250,7 +250,7 @@ export default function SubscriptionBilling() {
       <PageHeader
         title={`You are on ${currentPlan?.nameEn || 'a plan'}`}
         description={`${activeEmp} of ${quotaEmp.toLocaleString()} people used.${isTrial ? ` ${daysLeft} days of trial left.` : subData?.currentPeriodEnd ? ` ${isExpired ? 'Ran out' : 'Good'} until ${format(new Date(subData.currentPeriodEnd), 'd MMMM yyyy')}.` : ''}`}
-        actions={<a href="tel:+97430954643" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><Phone className="h-4 w-4" />Get help, +974 30954643</a>}
+        actions={<a href="tel:+97430954643" className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><Phone className="h-4 w-4" />Get help, +974 30954643</a>}
       />
 
       {(isSuspended || isExpired) && (

@@ -9,6 +9,10 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(10),
   JWT_REFRESH_SECRET: z.string().min(10),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
+  // Web address used in emailed links
+  APP_URL: z.string().url().default('https://hrms.webbea.qa'),
+  // Password of the platform Super Admin (admin@webbea.qa), applied when the server starts
+  SUPER_ADMIN_PASSWORD: z.union([z.literal(''), z.string().min(12)]).optional(),
   GEMINI_API_KEY: z.string().optional(),
   DEEPSEEK_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-flash-latest'),

@@ -186,23 +186,23 @@ export default function ApprovalsDashboard() {
             {reason && <p className="mt-4 rounded-xl bg-muted/60 px-4 py-3.5 text-sm">{reason}</p>}
             <KeyValues className="mt-4" items={facts(selected)} />
             {selected.raw?.attachmentUrl && (
-              <a href={selected.raw.attachmentUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-[40px] items-center text-sm font-medium text-primary hover:underline">Open the attached paper</a>
+              <a href={selected.raw.attachmentUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-[2.5rem] items-center text-sm font-medium text-primary hover:underline">Open the attached paper</a>
             )}
             {selected.raw?.receiptUrl && (
-              <a href={selected.raw.receiptUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-[40px] items-center text-sm font-medium text-primary hover:underline">Open the receipt</a>
+              <a href={selected.raw.receiptUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-[2.5rem] items-center text-sm font-medium text-primary hover:underline">Open the receipt</a>
             )}
             <div className="mt-5 flex gap-2.5">
               {selected.type === "LETTER" ? (
                 <Button className="flex-1" onClick={() => navigate(`/letters?request=${selected.id}`)}>
-                  <PenLine className="h-[18px] w-[18px]" /> Write the letter
+                  <PenLine className="h-[1.125rem] w-[1.125rem]" /> Write the letter
                 </Button>
               ) : (
                 <Button className="flex-1" onClick={() => handleAction(selected.type, selected.id, "APPROVE")} disabled={actionMutation.isPending}>
-                  <Check className="h-[18px] w-[18px]" /> Approve
+                  <Check className="h-[1.125rem] w-[1.125rem]" /> Approve
                 </Button>
               )}
               <Button className="flex-1" variant="destructive" onClick={() => handleAction(selected.type, selected.id, "REJECT")} disabled={actionMutation.isPending}>
-                <X className="h-[18px] w-[18px]" /> Decline
+                <X className="h-[1.125rem] w-[1.125rem]" /> Decline
               </Button>
             </div>
           </section>

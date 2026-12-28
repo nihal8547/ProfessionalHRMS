@@ -6,7 +6,7 @@ const EMAIL = 'info@webbea.qa';
 export const whatsappLink = (text: string) => `https://wa.me/97430954643?text=${encodeURIComponent(text)}`;
 export const supportMail = (subject: string) => `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}`;
 
-const link = '-my-3 inline-flex min-h-[44px] items-center text-primary hover:underline';
+const link = '-my-3 inline-flex min-h-[2.75rem] items-center text-primary hover:underline';
 
 /** Phone and email of the Alfa HRMS team. */
 export function SupportContacts({ message }: { message: string }) {

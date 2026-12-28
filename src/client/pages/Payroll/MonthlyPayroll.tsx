@@ -116,7 +116,7 @@ export default function MonthlyPayroll() {
         actions={
           <div className="flex items-center gap-1 text-sm font-medium">
             <button type="button" aria-label="Month before" className={textAction} disabled={monthIndex >= monthOptions.length - 1} onClick={() => setSelectedMonth(monthOptions[monthIndex + 1])}><ChevronLeft className="h-4 w-4" /></button>
-            <select aria-label="Month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="min-h-[44px] rounded-lg border border-input bg-card px-3">
+            <select aria-label="Month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="min-h-[2.75rem] rounded-lg border border-input bg-card px-3">
               {monthOptions.map((m) => <option key={m} value={m}>{format(new Date(`${m}-01T00:00:00`), 'MMMM yyyy')}</option>)}
             </select>
             <button type="button" aria-label="Month after" className={textAction} disabled={monthIndex <= 0} onClick={() => setSelectedMonth(monthOptions[monthIndex - 1])}><ChevronRight className="h-4 w-4" /></button>
@@ -154,7 +154,7 @@ export default function MonthlyPayroll() {
           <Note
             tone="bad"
             icon={<AlertTriangle className="h-5 w-5" />}
-            action={<Link to={`/employees/${noIban[0].employeeId}`} className="inline-flex min-h-[44px] items-center rounded-lg border border-border bg-card px-4 font-medium text-primary">Add IBAN</Link>}
+            action={<Link to={`/employees/${noIban[0].employeeId}`} className="inline-flex min-h-[2.75rem] items-center rounded-lg border border-border bg-card px-4 font-medium text-primary">Add IBAN</Link>}
           >
             <b className="font-medium text-foreground">{noIban[0].employee?.firstName} {noIban[0].employee?.lastName}{noIban.length > 1 ? ` and ${noIban.length - 1} more have` : ' has'} no IBAN.</b> The bank will reject the file without it.
           </Note>

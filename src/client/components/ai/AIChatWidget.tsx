@@ -120,7 +120,7 @@ export function AIChatWidget() {
           <div className="flex shrink-0">
             {messages.length > 0 && (
               <button type="button" onClick={handleClearChat} title="Start again" aria-label="Start again" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
-                <RotateCcw className="h-[18px] w-[18px]" />
+                <RotateCcw className="h-[1.125rem] w-[1.125rem]" />
               </button>
             )}
             <button type="button" onClick={() => setIsOpen(false)} title="Close" aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted">
@@ -206,7 +206,7 @@ export function AIChatWidget() {
             disabled={isLoading}
           />
           <button type="submit" disabled={!input.trim() || isLoading} title="Send" aria-label="Send" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-50">
-            <Send className="h-[18px] w-[18px]" />
+            <Send className="h-[1.125rem] w-[1.125rem]" />
           </button>
         </form>
       </section>

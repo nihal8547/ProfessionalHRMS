@@ -19,6 +19,14 @@ const loginLimiters = [
   rateLimit({ ...wrongLogins, max: 10, keyGenerator: (req) => `${ipKeyGenerator(req.ip || '')} ${String(req.body?.email).toLowerCase()}` })
 ];
 
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { success: false, message: 'Too many tries. Wait 15 minutes, then try again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const loginSchema = z.object({
   body: z.object({
     email: z.string().email('Invalid email address'),
@@ -41,8 +49,8 @@ const resetPasswordSchema = z.object({
 });
 
 router.post('/login', ...loginLimiters, validate(loginSchema), AuthController.login);
-router.post('/forgot-password', validate(forgotPasswordSchema), AuthController.forgotPassword);
-router.post('/reset-password', validate(resetPasswordSchema), AuthController.resetPassword);
+router.post('/forgot-password', passwordResetLimiter, validate(forgotPasswordSchema), AuthController.forgotPassword);
+router.post('/reset-password', passwordResetLimiter, validate(resetPasswordSchema), AuthController.resetPassword);
 router.post('/refresh', AuthController.refresh);
 router.post('/logout', AuthController.logout);
 router.get('/me', requireAuth, AuthController.me);

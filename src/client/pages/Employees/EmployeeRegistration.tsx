@@ -131,7 +131,7 @@ export default function EmployeeRegistration() {
     return (
       <AuthLayout headline="Welcome to the team" text="HR can see your details now." title="You are registered" description="You can sign in with the email and password you chose.">
         <KeyValues items={[['Email', watch('email')]]} />
-        <Link to="/login" className="mt-6 flex min-h-[48px] items-center justify-center rounded-lg bg-primary font-medium text-primary-foreground hover:opacity-90">Sign in</Link>
+        <Link to="/login" className="mt-6 flex min-h-[3rem] items-center justify-center rounded-lg bg-primary font-medium text-primary-foreground hover:opacity-90">Sign in</Link>
       </AuthLayout>
     );
   }
@@ -188,7 +188,7 @@ export default function EmployeeRegistration() {
             <div className="flex items-center gap-4">
               <Avatar name={watch('firstName') || 'Photo'} src={photo} size={80} />
               <div>
-                <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+                <label className="inline-flex min-h-[2.75rem] cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
                   <Camera className="h-4 w-4" />
                   {photo ? 'Change photo' : 'Add your photo'}
                   <input

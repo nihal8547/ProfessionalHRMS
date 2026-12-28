@@ -76,10 +76,20 @@
   * {
     @apply border-border;
   }
+  /* Every size is in rem, so this one number sets how compact the whole app is. */
+  html {
+    font-size: 14.4px;
+  }
+  /* A little bigger where people tap with a finger. */
+  @media (pointer: coarse) {
+    html {
+      font-size: 15.2px;
+    }
+  }
   body {
     @apply bg-background text-foreground;
     font-family: 'Readex Pro', 'Segoe UI', Tahoma, sans-serif;
-    font-size: 15px;
+    font-size: 0.9375rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -93,10 +103,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Comfortable targets: every field is at least 46px high, every labelled button 40px. */
+  /* Comfortable targets: fields and labelled buttons never get smaller than this. */
   input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']):not([type='color']),
   select {
-    min-height: 46px;
+    min-height: 2.75rem;
   }
   input,
   select,
@@ -116,7 +126,7 @@
   }
   button[class*='px-'],
   a[class*='rounded'][class*='px-'] {
-    min-height: 40px;
+    min-height: 2.5rem;
   }
   input[type='checkbox'],
   input[type='radio'] {
@@ -309,7 +319,7 @@ body {
 /* The report grid wears the app's own colours, in light and dark. */
 .hrms-grid.ag-theme-alpine {
   --ag-font-family: inherit;
-  --ag-font-size: 14px;
+  --ag-font-size: 13px;
   --ag-background-color: hsl(var(--card));
   --ag-odd-row-background-color: hsl(var(--card));
   --ag-foreground-color: hsl(var(--foreground));
@@ -320,6 +330,6 @@ body {
   --ag-border-color: hsl(var(--border));
   --ag-row-border-color: hsl(var(--border));
   --ag-alpine-active-color: hsl(var(--primary));
-  --ag-row-height: 46px;
-  --ag-header-height: 44px;
+  --ag-row-height: 40px;
+  --ag-header-height: 38px;
 }

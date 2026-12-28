@@ -94,7 +94,7 @@ export default function TemplateManager() {
         back={{ label: 'Reviews', to: '/performance/appraisals' }}
         title="Review templates"
         description="A template is the list of questions people answer in a review."
-        actions={<Button onClick={() => { setNewTemplate({ questions: [] }); setIsCreating(true); }}><Plus className="h-[18px] w-[18px]" />New template</Button>}
+        actions={<Button onClick={() => { setNewTemplate({ questions: [] }); setIsCreating(true); }}><Plus className="h-[1.125rem] w-[1.125rem]" />New template</Button>}
       />
       <Split
         aside={
@@ -136,7 +136,7 @@ export default function TemplateManager() {
                 </div>
               ))}
             </div>
-            <Button variant="outline" className="mt-3" onClick={handleAddQuestion}><Plus className="h-[18px] w-[18px]" />Add a question</Button>
+            <Button variant="outline" className="mt-3" onClick={handleAddQuestion}><Plus className="h-[1.125rem] w-[1.125rem]" />Add a question</Button>
             <div className="mt-6 flex gap-2.5">
               <Button onClick={handleSave} isLoading={createMutation.isPending}>Save template</Button>
               <Button variant="ghost" onClick={() => setIsCreating(false)}>Cancel</Button>

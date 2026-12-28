@@ -170,7 +170,7 @@ export default function EmployeeDashboard() {
                 type="button"
                 onClick={() => punchMutation.mutate()}
                 disabled={punchMutation.isPending}
-                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-lg font-medium text-[#0B3B3F] hover:bg-[#E3EFEE] disabled:opacity-60 sm:w-auto"
+                className="inline-flex min-h-[3.5rem] w-full items-center justify-center gap-2.5 rounded-xl bg-white px-8 text-lg font-medium text-[#0B3B3F] hover:bg-[#E3EFEE] disabled:opacity-60 sm:w-auto"
               >
                 <Clock className="h-5 w-5" />
                 {punchMutation.isPending ? 'Saving…' : isClockedIn ? 'Punch out' : 'Punch in'}
@@ -248,10 +248,10 @@ export default function EmployeeDashboard() {
 
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" className="px-2" onClick={() => setIdCardOpen(true)}><CreditCard className="h-4 w-4" />ID card</Button>
-            <Link to="/ess/profile" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
+            <Link to="/ess/profile" className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
               <User className="h-4 w-4" />Profile
             </Link>
-            <Link to="/letters" className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
+            <Link to="/letters" className="inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-lg border border-input bg-card px-2 text-sm font-medium text-primary hover:bg-muted">
               <FileText className="h-4 w-4" />Letter
             </Link>
           </div>

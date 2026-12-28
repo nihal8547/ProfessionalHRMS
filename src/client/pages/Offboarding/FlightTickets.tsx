@@ -136,7 +136,7 @@ export default function FlightTickets() {
       <PageHeader
         title="Flight tickets"
         description={toBook === 0 ? 'Every ticket is booked.' : toBook === 1 ? '1 ticket still needs booking.' : `${toBook} tickets still need booking.`}
-        actions={<Button onClick={() => setIsAdding(true)}><Plus className="h-[18px] w-[18px]" />Request a ticket</Button>}
+        actions={<Button onClick={() => setIsAdding(true)}><Plus className="h-[1.125rem] w-[1.125rem]" />Request a ticket</Button>}
       />
       <Choices
         label="Show"
@@ -162,7 +162,7 @@ export default function FlightTickets() {
               <Status value={ticket.status} label={ticket.status === 'PENDING' ? 'To book' : undefined} />
               {ticket.status === 'PENDING' && <Button onClick={() => { setBooking(ticket); setBookingForm({ cost: '', ticketUrl: '' }); }}>Mark as booked</Button>}
               {ticket.ticketUrl && (
-                <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer"><Button variant="outline"><Download className="h-[18px] w-[18px]" />Ticket</Button></a>
+                <a href={ticket.ticketUrl} target="_blank" rel="noopener noreferrer"><Button variant="outline"><Download className="h-[1.125rem] w-[1.125rem]" />Ticket</Button></a>
               )}
               <span className="flex">
                 <IconAction label="Edit" onClick={() => handleEdit(ticket)}><Edit2 /></IconAction>

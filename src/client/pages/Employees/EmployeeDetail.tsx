@@ -24,7 +24,7 @@ const TABS = [
 const day = (value?: string | null) => (value ? format(new Date(value), 'd MMM yyyy') : '-');
 const time = (value?: string | null) => (value ? format(new Date(value), 'HH:mm') : '-');
 const qar = (value: unknown) => `${Number(value || 0).toLocaleString()} QAR`;
-const textLink = 'inline-flex min-h-[40px] items-center text-sm font-medium text-primary hover:underline';
+const textLink = 'inline-flex min-h-[2.5rem] items-center text-sm font-medium text-primary hover:underline';
 const th = 'whitespace-nowrap px-3 pb-2.5 text-left text-xs font-medium text-muted-foreground first:pl-0';
 const td = 'px-3 py-3 first:pl-0';
 
@@ -289,8 +289,8 @@ export default function EmployeeDetail() {
                     : <Chip tone="ok">Valid</Chip>}
                   {doc.hasFile && (
                     <span className="flex">
-                      <button type="button" onClick={() => handlePreview(doc)} aria-label={`Look at ${doc.name}`} title="Look at it" className="flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Eye className="h-[18px] w-[18px]" /></button>
-                      <button type="button" onClick={() => handleDownload(doc)} aria-label={`Download ${doc.name}`} title="Download" className="flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Download className="h-[18px] w-[18px]" /></button>
+                      <button type="button" onClick={() => handlePreview(doc)} aria-label={`Look at ${doc.name}`} title="Look at it" className="flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Eye className="h-[1.125rem] w-[1.125rem]" /></button>
+                      <button type="button" onClick={() => handleDownload(doc)} aria-label={`Download ${doc.name}`} title="Download" className="flex h-11 w-11 items-center justify-center rounded-lg text-primary hover:bg-muted"><Download className="h-[1.125rem] w-[1.125rem]" /></button>
                     </span>
                   )}
                 </div>
@@ -310,15 +310,15 @@ export default function EmployeeDetail() {
           <div className="flex min-w-0 flex-[1_1_420px] items-center gap-5">
             <Avatar name={fullName} src={employee.profileImageUrl} size={84} />
             <div className="min-w-0">
-              <h1 className="text-[26px] font-medium leading-tight sm:text-4xl">{fullName}</h1>
+              <h1 className="text-[1.625rem] font-medium leading-tight sm:text-4xl">{fullName}</h1>
               <p className="mt-1.5 text-base text-muted-foreground">
                 {employee.designation} in {employee.department}, {employee.empCode}. With you for {service}.
               </p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Link to="/letters" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><FileText className="h-[18px] w-[18px]" /> Write a letter</Link>
-            <Button onClick={() => setIsEditModalOpen(true)}><Pencil className="h-[18px] w-[18px]" /> Edit details</Button>
+            <Link to="/letters" className="inline-flex min-h-[2.75rem] items-center gap-2 rounded-lg border border-input bg-card px-4 text-sm font-medium text-primary hover:bg-muted"><FileText className="h-[1.125rem] w-[1.125rem]" /> Write a letter</Link>
+            <Button onClick={() => setIsEditModalOpen(true)}><Pencil className="h-[1.125rem] w-[1.125rem]" /> Edit details</Button>
           </div>
         </div>
       </div>
@@ -596,7 +596,7 @@ export default function EmployeeDetail() {
             </div>
 
             {/* Modal Body */}
-            <div className="p-3 sm:p-6 overflow-auto flex items-center justify-center bg-slate-950/20 min-h-[300px] max-h-[75vh]">
+            <div className="p-3 sm:p-6 overflow-auto flex items-center justify-center bg-slate-950/20 min-h-[18.75rem] max-h-[75vh]">
               {previewDoc.documentUrl.startsWith('data:image/') || /\.(png|jpe?g|webp|gif)$/i.test(previewDoc.documentUrl) ? (
                 <img 
                   src={previewDoc.documentUrl} 

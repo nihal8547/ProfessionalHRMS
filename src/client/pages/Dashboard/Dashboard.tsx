@@ -9,7 +9,7 @@ import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { BarList, Button, Chip, LoadingState, Note, PageHeader, Panel, Person, plain } from '@/components/ui';
 
-const linkButton = 'inline-flex min-h-[44px] items-center justify-center rounded-lg px-4 text-sm font-medium';
+const linkButton = 'inline-flex min-h-[2.75rem] items-center justify-center rounded-lg px-4 text-sm font-medium';
 
 function Task({ icon: Icon, title, detail, to, action, main }: {
   icon: typeof Check; title: string; detail: string; to: string; action: string; main?: boolean;
@@ -182,8 +182,8 @@ export default function Dashboard() {
               { to: '/documents', icon: FileUp, label: 'Upload a paper' },
               { to: '/attendance/scheduler', icon: CalendarRange, label: 'Plan the roster' },
             ].map((a) => (
-              <Link key={a.to} to={a.to} className="flex min-h-[56px] items-center gap-3 rounded-xl bg-card px-4 text-sm font-medium hover:bg-soft">
-                <a.icon className="h-[18px] w-[18px] shrink-0 text-primary" />
+              <Link key={a.to} to={a.to} className="flex min-h-[3.5rem] items-center gap-3 rounded-xl bg-card px-4 text-sm font-medium hover:bg-soft">
+                <a.icon className="h-[1.125rem] w-[1.125rem] shrink-0 text-primary" />
                 {a.label}
               </Link>
             ))}
@@ -243,7 +243,7 @@ export default function Dashboard() {
                 {away.map((a, i) => <li key={i}><Person name={a.name} detail={`${plain(a.type)} leave`} /></li>)}
               </ul>
             )}
-            <Link to="/leaves" className="mt-4 inline-flex min-h-[40px] items-center text-sm font-medium text-primary hover:underline">Open leave</Link>
+            <Link to="/leaves" className="mt-4 inline-flex min-h-[2.5rem] items-center text-sm font-medium text-primary hover:underline">Open leave</Link>
           </Panel>
 
           {expiries.length > 0 && (

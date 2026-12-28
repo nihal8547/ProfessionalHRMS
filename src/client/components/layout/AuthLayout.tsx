@@ -15,7 +15,7 @@ export function AuthLayout({ headline, text, title, description, children, wide 
       <aside className="flex shrink-0 flex-col justify-between overflow-hidden bg-sidebar text-white lg:sticky lg:top-0 lg:h-screen lg:w-[40%] lg:max-w-[620px]">
         <div className="px-5 pt-5 sm:px-8 lg:px-10 lg:pt-10"><Logo /></div>
         <div className="px-5 pb-6 pt-7 sm:px-8 lg:px-10 lg:py-10">
-          <p className="max-w-[16ch] text-3xl font-medium leading-tight lg:text-[44px]">{headline}</p>
+          <p className="max-w-[16ch] text-3xl font-medium leading-tight lg:text-[2.75rem]">{headline}</p>
           <p className="mt-3 max-w-[42ch] text-base leading-relaxed text-sidebar-text lg:mt-4">{text}</p>
         </div>
         <div className="lg:hidden"><Sadu height={14} /></div>
