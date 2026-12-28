@@ -6,6 +6,18 @@ import { env } from './config/env';
 import { logger } from './utils/logger';
 import { prisma } from './lib/prisma';
 import { SaasService } from './services/saas.service';
+import { setUpTestLogin } from './services/test-login.service';
+
+/** A deploy starts the server a moment before it updates the database tables, so the first try can fail. */
+const prepareTestLogin = async (triesLeft = 5): Promise<void> => {
+  try {
+    await SaasService.seedDefaultPlans();
+    await setUpTestLogin();
+  } catch (error) {
+    if (triesLeft <= 1) return void logger.error('Error setting up the test login:', error);
+    setTimeout(() => prepareTestLogin(triesLeft - 1), 30_000).unref();
+  }
+};
 
 const startServer = () => {
   try {
@@ -13,6 +25,7 @@ const startServer = () => {
       logger.info(`Server is running on port ${env.PORT}`);
       SaasService.seedDefaultPlans().catch((e) => logger.error('Error seeding SaaS plans:', e));
       SaasService.seedSuperAdmin().catch((e) => logger.error('Error seeding Super Admin:', e));
+      prepareTestLogin();
     });
 
     const shutdown = async (signal: string) => {

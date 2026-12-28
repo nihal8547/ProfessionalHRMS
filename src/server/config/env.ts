@@ -13,6 +13,8 @@ const envSchema = z.object({
   APP_URL: z.string().url().default('https://hrms.webbea.qa'),
   // Password of the platform Super Admin (admin@webbea.qa), applied when the server starts
   SUPER_ADMIN_PASSWORD: z.union([z.literal(''), z.string().min(12)]).optional(),
+  // Password of the staff app's test login (apptest@webbea.qa). Empty: the login is off
+  TEST_STAFF_PASSWORD: z.union([z.literal(''), z.string().min(12)]).optional(),
   GEMINI_API_KEY: z.string().optional(),
   DEEPSEEK_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-flash-latest'),
