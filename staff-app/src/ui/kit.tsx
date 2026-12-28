@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { ReactNode, useCallback, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, TextStyle, View, ViewStyle } from 'react-native';
@@ -264,6 +265,7 @@ export const Screen = ({ title, back, right, children, gap = 16, onRefresh, dark
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: dark ? c.deep : c.ground }}>
       <StatusBar style={bar || (dark || head || night ? 'light' : 'dark')} />
+      <NavigationBar style={dark || night ? 'light' : 'dark'} />
       {title !== undefined && (
         <View style={{ paddingTop: space.top + 10, paddingBottom: 12, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 4, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
           {back && <View style={{ marginLeft: -12 }}><IconBtn icon="left" label={t('Back')} onPress={goBack} color={dark ? c.white : c.ink} /></View>}

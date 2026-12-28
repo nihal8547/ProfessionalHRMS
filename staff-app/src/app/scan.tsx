@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useIsFocused } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Platform, View } from 'react-native';
@@ -24,7 +25,8 @@ const PANEL = '#173538';
 
 type Result = { action: 'CLOCK_IN' | 'CLOCK_OUT' | 'CLOCK_OUT_UPDATED' | 'ALREADY_SAVED'; time: string; place?: string; record?: { date: string } };
 type Sent = { code: string; latitude: number; longitude: number; accuracy: number; mocked: boolean };
-type Place = 'looking' | 'off' | 'refused' | 'vague' | Location.LocationObject;
+type Found = { coords: { latitude: number; longitude: number; accuracy: number | null }; mocked?: boolean };
+type Place = 'looking' | 'off' | 'refused' | 'vague' | Found;
 
 export default function Scan() {
   const { t } = useUi();
@@ -89,6 +91,7 @@ export default function Scan() {
   return (
     <View style={{ flex: 1, backgroundColor: DARK }}>
       <StatusBar style="light" />
+      <NavigationBar style="light" />
       {camera?.granted && focused && (
         <CameraView style={{ position: 'absolute', inset: 0 }} facing="back" enableTorch={light} barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onCode} />
       )}
@@ -125,6 +128,21 @@ const buzz = (good: boolean) => {
 };
 
 /** Follows the phone's place while this page is open, and only then. */
+/** Follows the phone's position. Phones without Google services (many Huawei ones) refuse the first way, so they use Android's own. */
+const follow = async (onPlace: (now: Found) => void): Promise<{ remove: () => void }> => {
+  try {
+    return await Location.watchPositionAsync({ accuracy: Location.Accuracy.Highest, timeInterval: 1500, distanceInterval: 0 }, onPlace);
+  } catch (error) {
+    if (Platform.OS !== 'android') throw error;
+    const { Location: Own, LocationProfile } = await import('expo-location/next');
+    const watch = Own.watchPosition({
+      profile: LocationProfile.FITNESS,
+      onPosition: ({ coordinates, horizontalAccuracy, mocked }) => onPlace({ coords: { ...coordinates, accuracy: horizontalAccuracy }, mocked })
+    });
+    return { remove: () => watch.dispose() };
+  }
+};
+
 function usePlace(on: boolean): [Place, () => void] {
   const [place, setPlace] = useState<Place>('looking');
   const [round, setRound] = useState(0);
@@ -133,7 +151,7 @@ function usePlace(on: boolean): [Place, () => void] {
 
   useEffect(() => {
     if (!on) return;
-    let watch: Location.LocationSubscription | undefined;
+    let watch: { remove: () => void } | undefined;
     let over = false;
     const start = async () => {
       const allowed = await Location.requestForegroundPermissionsAsync();
@@ -147,7 +165,7 @@ function usePlace(on: boolean): [Place, () => void] {
       }
       if (over) return;
       setPlace((now) => (typeof now === 'object' ? now : 'looking'));
-      const started = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Highest, timeInterval: 1500, distanceInterval: 0 }, (now) => !over && setPlace(now));
+      const started = await follow((now) => !over && setPlace(now));
       if (over) started.remove();
       else watch = started;
     };

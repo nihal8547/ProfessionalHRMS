@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a signed APK that installs on a phone without the Play Store.
-# Needs Java 21, ANDROID_HOME, and the signing key. Every version must be signed with the same key,
+# Needs Java 17, ANDROID_HOME, and the signing key. Every version must be signed with the same key,
 # or phones refuse the update: KEYSTORE=/path/key.jks KEYSTORE_PASSWORD=... scripts/build-apk.sh out.apk
 set -euo pipefail
 : "${ANDROID_HOME:?}" "${KEYSTORE:?}" "${KEYSTORE_PASSWORD:?}"

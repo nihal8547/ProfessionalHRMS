@@ -29,6 +29,7 @@
       "expo-secure-store",
       "expo-background-task",
       "expo-sharing",
+      ["expo-navigation-bar", { "enforceContrast": false }],
       "@react-native-community/datetimepicker",
       ["expo-splash-screen", { "backgroundColor": "#0B3B3F", "image": "./assets/splash-icon.png", "imageWidth": 140 }],
       ["expo-camera", { "cameraPermission": "The camera reads the QR code at your work place, and takes photos of receipts.", "recordAudioAndroid": false, "barcodeScannerEnabled": true }],
