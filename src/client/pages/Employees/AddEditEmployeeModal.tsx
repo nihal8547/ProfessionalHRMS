@@ -97,6 +97,8 @@ const toDateInputString = (dateVal: any): string => {
 export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initialData, employee }: Props) {
   const resolvedData = initialData ?? employee;
   const hasLogin = Boolean(resolvedData?.user || resolvedData?.userId);
+  const hasLoginRef = React.useRef(hasLogin);
+  hasLoginRef.current = hasLogin;
   const queryClient = useQueryClient();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,7 +110,7 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
   const [roles, setRoles] = useState<any[]>([]);
 
   const { register, handleSubmit, trigger, watch, setValue, reset, formState: { errors, dirtyFields } } = useForm({
-    resolver: zodResolver(employeeSchema(hasLogin)),
+    resolver: (values, context, options) => zodResolver(employeeSchema(hasLoginRef.current))(values, context, options),
     mode: 'onTouched',
     defaultValues: {
       empCode: '',
@@ -416,12 +418,12 @@ export default function AddEditEmployeeModal({ isOpen, onClose, onSuccess, initi
           {step > 1 ? <Button type="button" variant="outline" className="mr-auto" onClick={() => setStep((s) => s - 1)}>Back</Button> : <Button type="button" variant="outline" className="mr-auto" onClick={onClose}>Cancel</Button>}
           {step < 4
             ? <Button key="next" type="button" onClick={nextStep}>Next</Button>
-            : <Button key="save" type="submit" form="employee-form" isLoading={isSubmitting}>{resolvedData ? 'Save changes' : 'Add person'}</Button>}
+            : <Button key="save" type="button" onClick={handleSubmit(onSubmit, onInvalid)} isLoading={isSubmitting}>{resolvedData ? 'Save changes' : 'Add person'}</Button>}
         </>
       }
     >
       <div className="mb-6 rounded-xl bg-muted px-4 py-3"><Steps current={step - 1} items={['About', 'Papers', 'Pay and leave', 'More papers']} /></div>
-      <form id="employee-form" onSubmit={handleSubmit(onSubmit, onInvalid)}>
+      <form id="employee-form" noValidate onSubmit={handleSubmit(onSubmit, onInvalid)}>
         {step === 1 && (
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="flex items-center gap-4 sm:col-span-2">
