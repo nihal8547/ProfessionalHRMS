@@ -11,6 +11,9 @@ const companyOf = (req: Request) => {
   return companyId;
 };
 
+/** The code the screen has now, by id. The code itself stays out of the address, because addresses are logged. */
+const shownId = (req: Request) => (typeof req.query.shown === 'string' ? req.query.shown : undefined);
+
 const handle = (work: (req: Request) => Promise<unknown>, status = 200) =>
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -29,7 +32,7 @@ export const AttendanceQrController = {
   deletePlace: handle((req) => AttendanceQrService.deletePlace(companyOf(req), req.params.id)),
   createScreenKey: handle((req) => AttendanceQrService.createScreenKey(companyOf(req), req.params.id), 201),
   removeScreenKey: handle((req) => AttendanceQrService.removeScreenKey(companyOf(req), req.params.id)),
-  show: handle((req) => AttendanceQrService.showForCompany(companyOf(req), req.params.id)),
+  show: handle((req) => AttendanceQrService.showForCompany(companyOf(req), req.params.id, shownId(req))),
   refusedScans: handle((req) => AttendanceQrService.refusedScans(companyOf(req))),
-  showOnScreen: handle((req) => AttendanceQrService.showForScreen(String(req.headers['x-screen-key'] || '')))
+  showOnScreen: handle((req) => AttendanceQrService.showForScreen(String(req.headers['x-screen-key'] || ''), shownId(req)))
 };

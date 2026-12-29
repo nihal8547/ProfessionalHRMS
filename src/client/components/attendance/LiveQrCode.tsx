@@ -4,16 +4,22 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface ShownCode {
+  id: string;
   place: string;
   qr: string;
   changesInMs: number;
   lastScan: { id: string; name: string; action: string; time: string } | null;
 }
 
-const POLL_MS = 1500;
+/** Asks for the code. With `shown`, the server answers only when that code was used or is due to change. */
+export type LoadCode = (shown: string | undefined, signal: AbortSignal) => Promise<ShownCode>;
+
+const RETRY_MS = 1500;
+/** Longer than this past the due time means the connection is gone. */
+const LATE_MS = 5000;
 
 /** The attendance code, kept fresh: it changes every 15 seconds and right after someone scans it. */
-export default function LiveQrCode({ load, big = false }: { load: () => Promise<ShownCode>; big?: boolean }) {
+export default function LiveQrCode({ load, big = false }: { load: LoadCode; big?: boolean }) {
   const [shown, setShown] = useState<(ShownCode & { changesAt: number }) | null>(null);
   const [error, setError] = useState('');
   const [now, setNow] = useState(() => Date.now());
@@ -21,9 +27,13 @@ export default function LiveQrCode({ load, big = false }: { load: () => Promise<
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
-    const run = async () => {
+    let request: AbortController;
+    const run = async (current?: ShownCode) => {
+      let next: ShownCode | undefined;
+      request = new AbortController();
+      const tooLate = setTimeout(() => request.abort(), current ? current.changesInMs + LATE_MS : 15_000);
       try {
-        const next = await load();
+        next = await load(current?.id, request.signal);
         if (stopped) return;
         setShown({ ...next, changesAt: Date.now() + next.changesInMs });
         setError('');
@@ -32,13 +42,15 @@ export default function LiveQrCode({ load, big = false }: { load: () => Promise<
         // An old code would only be refused, so take it off the screen.
         setShown(null);
         setError(err.response?.data?.message || 'No connection. The code comes back by itself.');
+      } finally {
+        clearTimeout(tooLate);
       }
       setNow(Date.now());
-      timer = setTimeout(run, POLL_MS);
+      timer = setTimeout(() => run(next), next ? 50 : RETRY_MS);
     };
     run();
     const clock = setInterval(() => setNow(Date.now()), 500);
-    return () => { stopped = true; clearTimeout(timer); clearInterval(clock); };
+    return () => { stopped = true; request.abort(); clearTimeout(timer); clearInterval(clock); };
   }, [load]);
 
   const seconds = shown ? Math.max(0, Math.ceil((shown.changesAt - now) / 1000)) : 0;

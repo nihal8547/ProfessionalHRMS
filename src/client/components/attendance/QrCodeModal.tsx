@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { Choices, Dialog, EmptyState, LoadingState, textAction } from '@/components/ui';
-import LiveQrCode from './LiveQrCode';
+import LiveQrCode, { LoadCode } from './LiveQrCode';
 
 const buttonLink = 'inline-flex min-h-[46px] items-center gap-2 rounded-lg border border-input px-4 text-sm font-medium hover:bg-muted';
 
@@ -20,7 +20,7 @@ export default function QrCodeModal({ onClose }: { onClose: () => void }) {
   const places = data?.places || [];
   const place = places.find((p) => p.id === chosen) || places[0];
   const placeId = place?.id;
-  const load = useCallback(async () => (await api.get(`/attendance-qr/places/${placeId}/code`)).data.data, [placeId]);
+  const load = useCallback<LoadCode>(async (shown, signal) => (await api.get(`/attendance-qr/places/${placeId}/code`, { params: { shown }, signal })).data.data, [placeId]);
 
   return (
     <Dialog

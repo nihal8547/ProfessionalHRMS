@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { Logo, Sadu } from '@/components/ui';
-import LiveQrCode, { ShownCode } from './LiveQrCode';
+import LiveQrCode, { LoadCode } from './LiveQrCode';
 
 /** Full page around the code, made to be read from a tablet or TV at the door. */
-export default function QrFullPage({ load }: { load: () => Promise<ShownCode> }) {
+export default function QrFullPage({ load }: { load: LoadCode }) {
   const [place, setPlace] = useState('');
-  const loadAndName = useCallback(async () => {
-    const shown = await load();
-    setPlace(shown.place);
-    return shown;
+  const loadAndName = useCallback<LoadCode>(async (shown, signal) => {
+    const next = await load(shown, signal);
+    setPlace(next.place);
+    return next;
   }, [load]);
 
   return (

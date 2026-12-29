@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import { EventEmitter } from 'events';
 import { WorkPlace } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { qatarClock } from '../lib/qatar-time';
@@ -8,8 +9,6 @@ import { PunchService } from './punch.service';
 /** A code is on the screen for 15 seconds and works for 20, so one scanned at the last moment still counts. */
 const SHOWN_MS = 15_000;
 const VALID_MS = 20_000;
-/** A second scan this soon is a mistake, not a punch out. */
-const REPEAT_MS = 5 * 60_000;
 /** A reading vaguer than this (or than the place itself) cannot say where the phone is. */
 const MAX_ACCURACY_M = 100;
 const PREFIX = 'ALFA-ATT:';
@@ -35,6 +34,9 @@ export const metresBetween = (aLat: number, aLng: number, bLat: number, bLng: nu
     + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(((bLng - aLng) * rad) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
+
+/** Tells waiting screens, by work place id, that their code was used. The app runs as one process, so this stays in memory. */
+const changes = new EventEmitter().setMaxListeners(0);
 
 const publicPlace = ({ displayTokenHash, ...place }: WorkPlace) => ({ ...place, hasScreenLink: Boolean(displayTokenHash) });
 
@@ -94,42 +96,71 @@ export class AttendanceQrService {
     await this.ownPlace(companyId, id);
     const key = randomBytes(24).toString('base64url');
     await prisma.workPlace.update({ where: { id }, data: { displayTokenHash: hash(key) } });
+    changes.emit(id);
     return { key };
   }
 
   public static async removeScreenKey(companyId: string, id: string) {
     await this.ownPlace(companyId, id);
     await prisma.workPlace.update({ where: { id }, data: { displayTokenHash: null } });
+    changes.emit(id);
   }
 
-  public static async showForCompany(companyId: string, placeId: string) {
-    return this.show(await this.ownPlace(companyId, placeId));
+  public static async showForCompany(companyId: string, placeId: string, shownId?: string) {
+    return this.show(() => this.ownPlace(companyId, placeId), shownId);
   }
 
-  public static async showForScreen(key: string) {
-    const place = key ? await prisma.workPlace.findUnique({ where: { displayTokenHash: hash(key) } }) : null;
-    if (!place) throw new AppError('This screen link no longer works. Ask HR for a new one.', 404);
-    const subscription = await prisma.subscription.findUnique({ where: { companyId: place.companyId }, select: { status: true } });
-    if (subscription?.status === 'SUSPENDED') throw new AppError('This company account is paused.', 403);
-    return this.show(place);
+  public static async showForScreen(key: string, shownId?: string) {
+    return this.show(async () => {
+      const place = key ? await prisma.workPlace.findUnique({ where: { displayTokenHash: hash(key) } }) : null;
+      if (!place) throw new AppError('This screen link no longer works. Ask HR for a new one.', 404);
+      const subscription = await prisma.subscription.findUnique({ where: { companyId: place.companyId }, select: { status: true } });
+      if (subscription?.status === 'SUSPENDED') throw new AppError('This company account is paused.', 403);
+      return place;
+    }, shownId);
   }
 
-  /** The code to show now, plus the last person who scanned here. Screens of one place share a code. */
-  private static async show(place: WorkPlace) {
-    const now = Date.now();
-    const lastScanPromise = prisma.attendanceScan.findFirst({
-      where: { workPlaceId: place.id, result: { startsWith: 'CLOCK' }, createdAt: { gte: new Date(now - 60_000) } },
-      orderBy: { createdAt: 'desc' },
-      include: { employee: { select: { firstName: true, lastName: true } } }
-    });
+  /** Returns once the code on the screen is used or its 15 seconds are over. */
+  private static async untilChanged(workPlaceId: string, shownId: string) {
+    let changed = () => {};
+    const used = new Promise<void>((resolve) => { changed = resolve; });
+    let timer: NodeJS.Timeout | undefined;
+    // Listen before looking, so a scan between the two is not missed.
+    changes.once(workPlaceId, changed);
+    try {
+      const code = await prisma.attendanceQrCode.findFirst({ where: { id: shownId, workPlaceId, usedAt: null } });
+      const left = code ? code.expiresAt.getTime() - (VALID_MS - SHOWN_MS) - Date.now() : 0;
+      if (left <= 0) return;
+      await Promise.race([used, new Promise<void>((resolve) => { timer = setTimeout(resolve, left + 20); })]);
+    } finally {
+      clearTimeout(timer);
+      changes.off(workPlaceId, changed);
+    }
+  }
 
-    let code = await prisma.attendanceQrCode.findFirst({
-      where: { workPlaceId: place.id, usedAt: null, expiresAt: { gt: new Date(now + VALID_MS - SHOWN_MS) } },
-      orderBy: { expiresAt: 'desc' }
-    });
-    if (!code) {
-      await prisma.attendanceQrCode.deleteMany({ where: { workPlaceId: place.id, expiresAt: { lt: new Date(now - 24 * 3600_000) } } });
-      code = await prisma.attendanceQrCode.create({
+  /**
+   * The code to show now, plus the last person who scanned here. Screens of one place share a code.
+   * A screen that says which code it has gets its answer when there is a new one, so it changes right after a scan.
+   */
+  private static async show(findPlace: () => Promise<WorkPlace>, shownId?: string) {
+    let place = await findPlace();
+    if (shownId) {
+      await this.untilChanged(place.id, shownId);
+      // The screen may have been turned off during the wait.
+      place = await findPlace();
+    }
+
+    const code = await prisma.$transaction(async (db) => {
+      // A scan wakes every screen of the place at once. Only the first one makes the new code.
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${place.id}))`;
+      const now = Date.now();
+      const current = await db.attendanceQrCode.findFirst({
+        where: { workPlaceId: place.id, usedAt: null, expiresAt: { gt: new Date(now + VALID_MS - SHOWN_MS) } },
+        orderBy: { expiresAt: 'desc' }
+      });
+      if (current) return current;
+      await db.attendanceQrCode.deleteMany({ where: { workPlaceId: place.id, expiresAt: { lt: new Date(now - 24 * 3600_000) } } });
+      return db.attendanceQrCode.create({
         data: {
           code: randomBytes(18).toString('base64url'),
           companyId: place.companyId,
@@ -137,10 +168,16 @@ export class AttendanceQrService {
           expiresAt: new Date(now + VALID_MS)
         }
       });
-    }
+    });
 
-    const last = await lastScanPromise;
+    const now = Date.now();
+    const last = await prisma.attendanceScan.findFirst({
+      where: { workPlaceId: place.id, result: { startsWith: 'CLOCK' }, createdAt: { gte: new Date(now - 60_000) } },
+      orderBy: { createdAt: 'desc' },
+      include: { employee: { select: { firstName: true, lastName: true } } }
+    });
     return {
+      id: code.id,
       place: place.name,
       qr: PREFIX + code.code,
       changesInMs: Math.max(0, code.expiresAt.getTime() - (VALID_MS - SHOWN_MS) - now),
@@ -192,17 +229,16 @@ export class AttendanceQrService {
     const result = await prisma.$transaction(async (db) => {
       await PunchService.lock(db, employee.id);
 
-      const recent = await db.attendanceScan.findFirst({
-        where: { employeeId: employee.id, result: { startsWith: 'CLOCK' }, createdAt: { gt: new Date(at.getTime() - REPEAT_MS) } },
-        orderBy: { createdAt: 'desc' }
-      });
-      if (recent) {
-        return { action: 'ALREADY_SAVED' as const, message: `Already saved at ${qatarClock(recent.createdAt)}`, time: recent.createdAt };
-      }
-
       // Only one scan can turn usedAt from empty to a time, so a code never counts twice.
       const taken = await db.attendanceQrCode.updateMany({ where: { id: code.id, usedAt: null }, data: { usedAt: at } });
-      if (taken.count === 0) return null;
+      if (taken.count === 0) {
+        // The same phone may send one scan twice. A second scan of a new code is a punch out.
+        const { usedAt } = await db.attendanceQrCode.findUniqueOrThrow({ where: { id: code.id } });
+        const own = usedAt && await db.attendanceScan.findFirst({
+          where: { employeeId: employee.id, workPlaceId: place.id, result: { startsWith: 'CLOCK' }, createdAt: usedAt }
+        });
+        return own && { action: 'ALREADY_SAVED' as const, message: `Already saved at ${qatarClock(own.createdAt)}`, time: own.createdAt };
+      }
 
       const punch = await PunchService.punch(db, employee.id, at, place.name);
       await db.attendanceScan.create({ data: log(punch.action) });
@@ -210,6 +246,7 @@ export class AttendanceQrService {
     });
 
     if (!result) throw await fail('USED');
+    if (result.action !== 'ALREADY_SAVED') changes.emit(place.id);
     return { ...result, place: place.name };
   }
 
